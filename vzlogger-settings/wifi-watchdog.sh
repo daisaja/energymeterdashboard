@@ -26,7 +26,7 @@ log() { logger -t wifi-watchdog "$*"; }
 mkdir -p "$STATE_DIR"
 
 if ping -c 3 -W 5 "$TARGET" >/dev/null 2>&1; then
-    if [ -e "$REBOOT_FILE" ] || [ -e "$GAVE_UP_FILE" ]; then
+    if [[ -e "$REBOOT_FILE" ]] || [[ -e "$GAVE_UP_FILE" ]]; then
         log "Fritzbox wieder erreichbar, Zähler zurückgesetzt"
     fi
     rm -f "$FAIL_FILE" "$REBOOT_FILE" "$GAVE_UP_FILE"
@@ -37,7 +37,7 @@ fails=$(( $(cat "$FAIL_FILE" 2>/dev/null || echo 0) + 1 ))
 echo "$fails" > "$FAIL_FILE"
 reboots=$(cat "$REBOOT_FILE" 2>/dev/null || echo 0)
 
-if [ "$fails" -lt "$MAX_FAILS" ]; then
+if [[ "$fails" -lt "$MAX_FAILS" ]]; then
     log "Fritzbox nicht erreichbar (Versuch $fails), WLAN wird neu aufgebaut"
     nmcli radio wifi off
     sleep "${NMCLI_PAUSE:-5}"
@@ -45,7 +45,7 @@ if [ "$fails" -lt "$MAX_FAILS" ]; then
     exit 0
 fi
 
-if [ "$reboots" -lt "$MAX_REBOOTS" ]; then
+if [[ "$reboots" -lt "$MAX_REBOOTS" ]]; then
     echo $(( reboots + 1 )) > "$REBOOT_FILE"
     log "Fritzbox nicht erreichbar (Versuch $fails), Reboot $(( reboots + 1 ))/$MAX_REBOOTS"
     sync
@@ -54,7 +54,7 @@ if [ "$reboots" -lt "$MAX_REBOOTS" ]; then
 fi
 
 # Aufgegeben: nur einmal loggen, danach still bleiben.
-if [ ! -e "$GAVE_UP_FILE" ]; then
+if [[ ! -e "$GAVE_UP_FILE" ]]; then
     touch "$GAVE_UP_FILE"
     log "Aufgegeben nach $MAX_REBOOTS Reboots ohne Erfolg – manuell prüfen (Stick/Fritzbox/Config)"
 fi
