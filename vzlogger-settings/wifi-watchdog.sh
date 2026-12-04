@@ -46,7 +46,12 @@ if [[ "$fails" -lt "$MAX_FAILS" ]]; then
 fi
 
 if [[ "$reboots" -lt "$MAX_REBOOTS" ]]; then
-    echo $(( reboots + 1 )) > "$REBOOT_FILE"
+    # Zähler nicht speicherbar (z. B. SD-Karte read-only) -> kein Reboot,
+    # sonst wäre das Limit wirkungslos und der Pi startet endlos neu.
+    if ! echo $(( reboots + 1 )) 2>/dev/null > "$REBOOT_FILE"; then
+        log "Reboot-Zähler konnte nicht gespeichert werden – kein Reboot"
+        exit 1
+    fi
     log "Fritzbox nicht erreichbar (Versuch $fails), Reboot $(( reboots + 1 ))/$MAX_REBOOTS"
     sync
     reboot
