@@ -81,7 +81,7 @@ GEM
     prism (1.9.0)
     public_suffix (7.1.0)
     raabro (1.4.0)
-    rack (2.2.23)
+    rack (2.2.26)
     rack-protection (2.2.4)
       rack
     rake (13.2.1)
