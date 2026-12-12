@@ -1,8 +1,7 @@
 #!/bin/bash
 # WLAN-Watchdog für den vzlogger-Pi (stromzaehler).
-# Aufruf alle 5 min über /etc/cron.d/wifi-watchdog:
-#   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-#   */5 * * * * root /usr/local/bin/wifi-watchdog.sh
+# Aufruf alle 5 min über /etc/cron.d/wifi-watchdog (Quelle: wifi-watchdog.cron,
+# dort auch die Nachtpause während der WLAN-Zeitschaltung der Fritzbox).
 #
 # Ablauf: Fritzbox anpingen. Bei Fehlschlag WLAN aus/an. Nach 3 Fehlschlägen
 # in Folge Reboot – aber höchstens MAX_REBOOTS Mal hintereinander. Danach gibt
