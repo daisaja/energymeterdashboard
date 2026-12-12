@@ -1,7 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    activesupport (8.0.0)
+    activesupport (8.0.5.2)
       base64
       benchmark (>= 0.3)
       bigdecimal
@@ -17,21 +17,21 @@ GEM
     addressable (2.8.7)
       public_suffix (>= 2.0.2, < 7.0)
     base64 (0.3.0)
-    benchmark (0.4.0)
-    bigdecimal (4.0.1)
+    benchmark (0.5.0)
+    bigdecimal (4.1.3)
     coffee-script (2.4.1)
       coffee-script-source
       execjs
     coffee-script-source (1.12.2)
-    concurrent-ruby (1.3.7)
-    connection_pool (2.4.1)
+    concurrent-ruby (1.3.8)
+    connection_pool (3.0.3)
     crack (1.0.1)
       bigdecimal
       rexml
     csv (3.3.5)
     daemons (1.4.1)
     docile (1.4.1)
-    drb (2.2.1)
+    drb (2.3.0)
     et-orbi (1.2.11)
       tzinfo
     eventmachine (1.2.7)
@@ -63,7 +63,7 @@ GEM
       csv
       mini_mime (>= 1.0.0)
       multi_xml (>= 0.5.2)
-    i18n (1.14.6)
+    i18n (1.15.2)
       concurrent-ruby (~> 1.0)
     influxdb-client (3.1.0)
     json (2.8.2)
@@ -99,7 +99,7 @@ GEM
       fugit (~> 1.1, >= 1.11.1)
     sassc (2.4.0)
       ffi (~> 1.9)
-    securerandom (0.3.2)
+    securerandom (0.4.1)
     simplecov (0.22.0)
       docile (~> 1.1)
       simplecov-html (~> 0.11)
@@ -140,7 +140,7 @@ GEM
     tsort (0.2.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
-    uri (1.0.4)
+    uri (1.1.3)
     webmock (3.26.1)
       addressable (>= 2.8.0)
       crack (>= 0.3.2)
