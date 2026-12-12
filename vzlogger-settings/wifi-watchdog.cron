@@ -1,0 +1,13 @@
+# cron-Datei für den WLAN-Watchdog. Auf dem Pi installieren als
+# /etc/cron.d/wifi-watchdog (Name ohne Punkt, sonst ignoriert cron sie).
+#
+# reboot liegt in /usr/sbin, das fehlt im Standard-PATH von cron.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Pause von 01:00 bis 07:04: Die WLAN-Zeitschaltung der Fritzbox schaltet das
+# WLAN von 01:00 bis 07:00 ab. Ohne Pause würde der Watchdog jede Nacht ins Leere
+# laufen und den Pi mehrfach neu starten. Erste Prüfung erst um 07:05, weil der
+# Pi nach dem Einschalten des WLANs gut eine Minute bis zur IP-Adresse braucht.
+# Bei Änderung der Fritzbox-Zeitschaltung diese Zeilen mit anpassen.
+*/5     0,8-23  * * *  root  /usr/local/bin/wifi-watchdog.sh
+5-55/5  7       * * *  root  /usr/local/bin/wifi-watchdog.sh
