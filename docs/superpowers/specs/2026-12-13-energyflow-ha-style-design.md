@@ -166,3 +166,9 @@ Für einen Ladevorgang gibt es noch keine echte Antwort. Testdaten dafür ableit
 - Technik der wandernden Punkte (`animateMotion` oder CSS `offset-path`), solange die Richtung umkehrbar ist und die Geschwindigkeit skaliert.
 - Icons (FontAwesome 4 ist eingebunden: z. B. `f1b9` Auto, `f185` Sonne). Für Balkon ein unterscheidbares Icon wählen.
 - Reihenfolge und Namen der Payload-Keys.
+
+## Nachtrag 2026-12-13 (nach der ersten Browser-Prüfung durch den User)
+
+- **Layout:** Dach sitzt direkt über dem Haus (x=380), Balkon links daneben (x≈200). Fluss als Kette **Balkon → Dach → Haus**: Die Linie Balkon→Dach trägt nur `balcony_w`, die Linie Dach→Haus die Summe `roof_w + balcony_w`. Mehr Abstand zum Wetter-Panel. Die Linie `balcony-house` entfällt, neu ist `balcony-roof`.
+- **Kreisfüllung** heller (helleres, leicht transparentes Grau), damit sie sich vom Hintergrund abhebt.
+- **Haus zeigt zusätzlich den Tagesverbrauch** (kWh seit 00:00), gewählt: Variante „exakt über Zählerstände“. Tagesverbrauch = Bezug heute + Dach heute + Balkon heute − Einspeisung heute + Batterie-Entladung heute − Batterie-Ladung heute, auf ≥ 0 begrenzt, nil wenn ein Eingang fehlt. Für die Powerwall-Energiezähler (`battery_exported_kwh`, `battery_imported_kwh`) kommen Tagesstartwerte in den `day`-Abschnitt von `state.json`, nach denselben Regeln wie bei der Wallbox. Die Startwert-Logik von Wallbox und Batterie wird dafür in einen gemeinsamen Tageszähler-Baustein überführt (keine Kopie).

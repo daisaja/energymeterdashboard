@@ -196,3 +196,40 @@
 - [ ] **Step 1:** Ganze Testsuite und Browser-Check mit Live-Daten (lokaler Server, alle Geräte erreichbar). Screenshots an den User.
 - [ ] **Step 2:** PR anlegen (`GH_TOKEN=$(gh auth token --user daisaja) gh pr create --body-file …`). Im PR-Text den manuellen Schritt nennen: `WALL_CONNECTOR_HOST=192.168.178.172` in `/volume1/docker/energymeter/.env` auf der Synology eintragen. Außerdem den offenen Prüfpunkt aus der Spec: beim nächsten Ladevorgang kontrollieren, ob `lifetime.energy_wh` laufend steigt.
 - [ ] **Step 3:** Der User prüft im Browser und merged.
+
+---
+
+### Task 8: Gemeinsamer Tageszähler, Batterie-Tageswerte und Haus-Tagesverbrauch
+
+**Files:**
+- Modify/Rename: `jobs/meter_helper/wallbox_day_state.rb` → `jobs/meter_helper/day_counter_state.rb` (generischer Baustein), `jobs/wall_connector.rb`, `jobs/grid_consumption_per_day.rb` (`current_day_state`), `jobs/powerwall.rb`, `jobs/energyflow.rb`
+- Tests: `test/day_counter_state_test.rb` (neu), `test/wall_connector_job_test.rb` (muss unverändert grün bleiben oder nur Aufrufnamen anpassen), `test/energyflow_test.rb`, `test/unit_test.rb`
+
+**Interfaces:**
+- Produces:
+  - `day_counter_kwh(name, reading, now = Time.now) -> Float | nil` für die Zähler `:wallbox`, `:bat_out`, `:bat_in`: Tagesdelta (≥ 0, 1 Nachkommastelle) mit eigenem Perioden-Key je Zähler, Rollover über `rollover_due?`, nil bei Zählerstand nil/≤ 0, Nachholen nach Ausfall, Startwert aus `state.json` nur wenn Datum heute und > 0, nach neuem Startwert `save_all_state(now)`.
+  - `day_counter_state -> Hash` mit den Keys für `current_day_state`: `wallbox_date`, `wallbox_baseline` (unverändert, abwärtskompatibel) sowie `bat_out_date`, `bat_out_baseline`, `bat_in_date`, `bat_in_baseline`. Lädt vorher den gespeicherten Zustand, falls noch nicht geladen (Schutz vor dem Neustart-Race aus Task 2).
+  - `wallbox_kwh_today(lifetime_kwh, now)` bleibt als dünner Wrapper (oder Aufrufer werden umgestellt), alle Wallbox-Tests bleiben grün.
+  - Globals `$battery_out_kwh_current_day`, `$battery_in_kwh_current_day` (Float oder nil), gesetzt im Powerwall-Job nur bei erreichbarer Powerwall (sonst unverändert lassen).
+  - `house_kwh_today(supply_kwh, roof_kwh, balcony_kwh, feed_kwh, bat_out_kwh, bat_in_kwh) -> Float | nil` in `jobs/energyflow.rb`: Summe wie im Spec-Nachtrag, ≥ 0, 1 Nachkommastelle, nil wenn ein Eingang nil. Payload-Key `house_kwh`.
+
+- [ ] **Step 1: Failing Tests:** Tageszähler generisch (erster Aufruf, Akkumulation, Rollover, Restore, veralteter/ungültiger State, alter State ohne Keys, nil/0 nie Startwert, Nachholen nach Ausfall, nie negativ, frühes `save_all_state` löscht keinen Startwert) für `:bat_out` und mindestens einen Fall für `:bat_in`; `house_kwh_today(10.0, 3.0, 0.5, 1.0, 2.0, 1.5)` → `13.0`; mit einem nil-Eingang → nil; negatives Ergebnis → `0.0`; Payload enthält `house_kwh`.
+- [ ] **Step 2: Fehlschlag sehen** — Run: `bundle exec ruby -Itest test/day_counter_state_test.rb`
+- [ ] **Step 3: Implementieren** (Wallbox auf den generischen Baustein umstellen, Batterie anschließen, `house_kwh` im Energyflow-Scheduler aus `$kwh_supply_current_day`, `$solar_kwh_current_day`, `$balcony_kwh_current_day`, `$kwh_feed_current_day`, `$battery_out_kwh_current_day`, `$battery_in_kwh_current_day` berechnen).
+- [ ] **Step 4: Tests** — Run: `bundle exec ruby -Itest test/unit_test.rb` — Expected: alle grün
+- [ ] **Step 5: Commit** `feat: Tagesverbrauch des Hauses aus Zählerständen, gemeinsamer Tageszähler`
+
+---
+
+### Task 9: Widget – Kette Balkon → Dach → Haus, hellere Kreise, Haus-Tagesverbrauch
+
+**Files:** `widgets/energyflow/energyflow.html`, `.scss`, `.coffee`
+
+**Interfaces:**
+- Consumes: Payload-Key `house_kwh` (Task 8), bestehende Keys.
+- Produces: Linie `[data-flow='balcony-roof']` (ersetzt `balcony-house`), Textfeld `val-house-kwh`.
+
+- [ ] **Step 1:** Dach nach (380, y wie bisher), Balkon nach links (x≈200); Linie Balkon→Dach, Linie Dach→Haus. Fluss `balcony-roof` aktiv nach `balcony_w`, Fluss `roof-house` nach `roof_w + balcony_w`. Kreisfüllung heller. Im Haus unter der Leistung `val-house-kwh` („x,y kWh“ bzw. „– kWh“).
+- [ ] **Step 2:** Browser-Prüfung lokal bei 1920×1080 mit den Fällen (a) Mittag, (b) Nacht, (c) Wallbox nicht erreichbar und Live-Daten; nichts überlappt, Abstand zum Wetter-Panel deutlich größer, Punkte auf Balkon→Dach→Haus in richtiger Richtung.
+- [ ] **Step 3: Tests** — `bundle exec ruby -Itest test/unit_test.rb` grün
+- [ ] **Step 4: Commit** `style: EnergyFlow mit Kette Balkon → Dach → Haus und Haus-Tagesverbrauch`
