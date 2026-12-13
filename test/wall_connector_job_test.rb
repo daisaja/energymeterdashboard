@@ -117,4 +117,12 @@ class WallConnectorJobTest < Minitest::Test
     wallbox_kwh_today(4224.262, DAY)
     assert_equal(4224.262, StateManager.load['day']['wallbox_baseline'])
   end
+
+  def test_early_save_does_not_wipe_persisted_baseline
+    write_state('wallbox_date' => '2026-12-13', 'wallbox_baseline' => 4200.0)
+    save_all_state(DAY)
+    assert_equal(4200.0, StateManager.load['day']['wallbox_baseline'])
+    assert_equal(24.3, wallbox_kwh_today(4224.262, DAY))
+    assert_equal(4200.0, StateManager.load['day']['wallbox_baseline'])
+  end
 end

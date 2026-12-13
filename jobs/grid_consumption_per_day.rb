@@ -94,12 +94,15 @@ def save_all_state(now = Time.now)
 end
 
 def current_day_state(now = Time.now)
+  # Gespeicherten Wallbox-Startwert vor dem ersten Schreiben laden, sonst überschreibt
+  # ein früher Speichervorgang ihn mit nil (Wallbox-Job lädt sonst erst im ersten Tick).
+  load_wallbox_state(now.strftime('%Y-%m-%d')) if defined?(load_wallbox_state) && !$wallbox_state_loaded
   {
-    'date'            => $day_period_key || now.strftime('%Y-%m-%d'),
-    'supply_baseline' => $meter_count_supply_yesterday,
-    'feed_baseline'   => $meter_count_feed_yesterday,
-    'last_supply'     => $kwh_supply_last_day,
-    'last_feed'       => $kwh_feed_last_day,
+    'date'             => $day_period_key || now.strftime('%Y-%m-%d'),
+    'supply_baseline'  => $meter_count_supply_yesterday,
+    'feed_baseline'    => $meter_count_feed_yesterday,
+    'last_supply'      => $kwh_supply_last_day,
+    'last_feed'        => $kwh_feed_last_day,
     'wallbox_date'     => $wallbox_day_key,
     'wallbox_baseline' => $wallbox_day_baseline
   }
