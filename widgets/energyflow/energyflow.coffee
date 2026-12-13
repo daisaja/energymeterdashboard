@@ -6,16 +6,16 @@ class Dashing.Energyflow extends Dashing.Widget
 
   # Unicode chars from Climacons-Font (matches climacons-font.css index mapping)
   CLIMACON_TO_CHAR =
-    32: ''  # Sonne
-    26: ''  # Wolke + Sonne
-    20: ''  # Nebel
-    12: ''  # Regen
-    11: ''  # Regenschauer
-    9:  ''  # Nieselregen
-    18: ''  # Schneeregen
-    16: ''  # Schnee
-    17: ''  # Schneekörner
-    6:  ''  # Gewitter
+    32: '\ue028'  # Sonne
+    26: '\ue000'  # Wolke + Sonne
+    20: '\ue01b'  # Nebel
+    12: '\ue006'  # Regen
+    11: '\ue006'  # Regenschauer
+    9:  '\ue00c'  # Nieselregen
+    18: '\ue00f'  # Schneeregen
+    16: '\ue018'  # Schnee
+    17: '\ue012'  # Schneekörner
+    6:  '\ue015'  # Gewitter
 
   constructor: ->
     super

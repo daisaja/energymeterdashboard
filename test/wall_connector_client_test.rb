@@ -17,6 +17,7 @@ class WallConnectorClientTest < Minitest::Test
   def setup
     WebMock.disable_net_connect!
     WallConnectorClient.class_variable_set(:@@last_values, {})
+    WallConnectorClient.class_variable_set(:@@missing_host_logged, false)
   end
 
   def stub_wall_connector(vitals_overrides = {}, energy_wh: 4224262)
@@ -109,6 +110,15 @@ class WallConnectorClientTest < Minitest::Test
       assert_equal(false, wc.reachable)
       assert_equal(0.0, wc.power_watts)
     end
+  ensure
+    ENV['WALL_CONNECTOR_HOST'] = original
+  end
+
+  def test_missing_host_is_logged_only_once
+    original = ENV['WALL_CONNECTOR_HOST']
+    ENV.delete('WALL_CONNECTOR_HOST')
+    out, _ = capture_io { 3.times { WallConnectorClient.new } }
+    assert_equal(1, out.scan('WALL_CONNECTOR_HOST nicht gesetzt').size)
   ensure
     ENV['WALL_CONNECTOR_HOST'] = original
   end

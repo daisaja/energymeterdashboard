@@ -4,6 +4,7 @@ require_relative '../jobs/grid_consumption_per_month'
 require_relative '../jobs/wall_connector'
 require 'fileutils'
 require 'tmpdir'
+require 'ostruct'
 
 class WallConnectorJobTest < Minitest::Test
   DAY = Time.new(2026, 12, 13, 14, 0)
@@ -30,6 +31,26 @@ class WallConnectorJobTest < Minitest::Test
     day = { 'date' => '2026-12-13', 'supply_baseline' => 1000.0, 'feed_baseline' => 500.0,
             'last_supply' => 0.0, 'last_feed' => 0.0 }.merge(day_extra)
     StateManager.save(day: day, month: { 'date' => '2026-12' }, year: { 'date' => '2026' })
+  end
+
+  def test_stale_lifetime_while_unreachable_does_not_set_midnight_baseline
+    online  = OpenStruct.new(reachable: true, lifetime_kwh: 4224.262, power_watts: 0.0, vehicle_connected: false)
+    offline = OpenStruct.new(reachable: false, lifetime_kwh: 4224.262, power_watts: 0.0, vehicle_connected: false)
+    update_wallbox_globals(online, DAY)
+    $wallbox_kwh_current_day = 7.5
+
+    # Nach Mitternacht offline, Client liefert noch den alten Stand: keine neue Basis
+    update_wallbox_globals(offline, Time.new(2026, 12, 14, 0, 0, 5))
+    assert_equal('2026-12-13', $wallbox_day_key)
+    assert_equal(4224.262, $wallbox_day_baseline)
+    assert_equal(7.5, $wallbox_kwh_current_day)
+
+    # Erster erreichbarer Abruf holt die Basis nach
+    back = OpenStruct.new(reachable: true, lifetime_kwh: 4240.0, power_watts: 0.0, vehicle_connected: false)
+    update_wallbox_globals(back, Time.new(2026, 12, 14, 6, 0))
+    assert_equal('2026-12-14', $wallbox_day_key)
+    assert_equal(4240.0, $wallbox_day_baseline)
+    assert_equal(0.0, $wallbox_kwh_current_day)
   end
 
   def test_first_call_sets_baseline_and_returns_zero

@@ -3,6 +3,7 @@ require 'httparty'
 # Tesla Wall Connector Gen 3, lokale API (ohne Authentifizierung)
 class WallConnectorClient
   @@last_values = {}
+  @@missing_host_logged = false
 
   # Unterhalb dieser Leistung (Rauschen im Leerlauf) gilt die Wallbox als nicht ladend
   NOISE_THRESHOLD_WATTS = 50
@@ -18,7 +19,9 @@ class WallConnectorClient
 
   def fetch_data_from_wall_connector
     if @host.nil? || @host.strip.empty?
-      puts "[WallConnector] WALL_CONNECTOR_HOST nicht gesetzt"
+      # Nur einmal pro Prozess melden, sonst alle 5 s im Log
+      puts "[WallConnector] WALL_CONNECTOR_HOST nicht gesetzt" unless @@missing_host_logged
+      @@missing_host_logged = true
       @reachable = false
       return restore_last_values
     end
