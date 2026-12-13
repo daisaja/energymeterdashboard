@@ -1,53 +1,15 @@
 require 'ostruct'
 
-if defined?(SCHEDULER)
-  # Reads live values from globals set by individual jobs (grid_watts, solar_watts,
-  # heating_watts, powerwall) — no own HTTP calls to avoid duplicate connections
-  # and race conditions on shared class state (@@last_values, @@auth_token).
-  SCHEDULER.every '3s', :first_in => 0, :overlap => false do |job|
-    grid      = OpenStruct.new(
-      grid_supply_current: defined?($grid_supply_kw)          ? $grid_supply_kw.to_f          : 0.0,
-      grid_feed_current:   defined?($grid_feed_kw)            ? $grid_feed_kw.to_f            : 0.0
-    )
-    solar     = OpenStruct.new(
-      solar_watts_current: defined?($solar_watts_combined)    ? $solar_watts_combined.to_f    : 0.0,
-      roof_watts:          defined?($solar_watts_roof)        ? $solar_watts_roof.to_f        : nil,
-      balcony_watts:       defined?($solar_watts_balcony)     ? $solar_watts_balcony.to_f     : nil
-    )
-    powerwall = OpenStruct.new(
-      power_watts:         defined?($powerwall_battery_power) ? $powerwall_battery_power.to_f : 0.0,
-      soc_percent:         defined?($powerwall_soc_percent)   ? $powerwall_soc_percent.to_f   : 0.0
-    )
-    heating   = OpenStruct.new(
-      heating_watts_current: defined?($heating_watts_current) ? $heating_watts_current.to_f   : 0.0
-    )
-
-    # Wallbox nur übergeben, wenn der letzte Abruf erfolgreich war (sonst nil = nicht erreichbar)
-    wallbox = nil
-    if defined?($wallbox_reachable) && $wallbox_reachable == true
-      wallbox = OpenStruct.new(
-        watts:             defined?($wallbox_watts) ? $wallbox_watts.to_f : 0.0,
-        kwh_today:         defined?($wallbox_kwh_current_day) ? kwh_or_nil($wallbox_kwh_current_day) : nil,
-        vehicle_connected: defined?($wallbox_vehicle_connected) ? $wallbox_vehicle_connected == true : false,
-        reachable:         true
-      )
-    end
-
-    payload = build_energyflow_payload(grid, solar, powerwall, heating, wallbox)
-    payload.merge!(energyflow_daily_kwh)
-    send_event('energyflow', payload)
-  rescue => e
-    puts "[EnergyFlow] Error: #{e.message}"
-  end
-end
-
 # Tageswerte (kWh seit 00:00) aus den Globals der einzelnen Jobs für den Payload.
 def energyflow_daily_kwh
+  # Bezug/Einspeisung starten mit 0.0 und bleiben es, solange der Netz-Tagesjob nicht
+  # initialisiert ist (z.B. vzlogger nicht erreichbar): dann nil statt eines falschen Werts.
+  grid_day_ready = defined?($day_state_initialized) && $day_state_initialized == true
   house = house_kwh_today(
-    defined?($kwh_supply_current_day)      ? kwh_or_nil($kwh_supply_current_day)      : nil,
+    grid_day_ready && defined?($kwh_supply_current_day) ? kwh_or_nil($kwh_supply_current_day) : nil,
     defined?($solar_kwh_current_day)       ? kwh_or_nil($solar_kwh_current_day)       : nil,
     defined?($balcony_kwh_current_day)     ? kwh_or_nil($balcony_kwh_current_day)     : nil,
-    defined?($kwh_feed_current_day)        ? kwh_or_nil($kwh_feed_current_day)        : nil,
+    grid_day_ready && defined?($kwh_feed_current_day)   ? kwh_or_nil($kwh_feed_current_day)   : nil,
     defined?($battery_out_kwh_current_day) ? kwh_or_nil($battery_out_kwh_current_day) : nil,
     defined?($battery_in_kwh_current_day)  ? kwh_or_nil($battery_in_kwh_current_day)  : nil
   )
@@ -146,4 +108,45 @@ def build_energyflow_payload(grid, solar, powerwall, heating, wallbox = nil)
     share_grid:    shares[:grid],
     share_battery: shares[:battery]
   }
+end
+
+if defined?(SCHEDULER)
+  # Reads live values from globals set by individual jobs (grid_watts, solar_watts,
+  # heating_watts, powerwall) — no own HTTP calls to avoid duplicate connections
+  # and race conditions on shared class state (@@last_values, @@auth_token).
+  SCHEDULER.every '3s', :first_in => 0, :overlap => false do |job|
+    grid      = OpenStruct.new(
+      grid_supply_current: defined?($grid_supply_kw)          ? $grid_supply_kw.to_f          : 0.0,
+      grid_feed_current:   defined?($grid_feed_kw)            ? $grid_feed_kw.to_f            : 0.0
+    )
+    solar     = OpenStruct.new(
+      solar_watts_current: defined?($solar_watts_combined)    ? $solar_watts_combined.to_f    : 0.0,
+      roof_watts:          defined?($solar_watts_roof)        ? $solar_watts_roof.to_f        : nil,
+      balcony_watts:       defined?($solar_watts_balcony)     ? $solar_watts_balcony.to_f     : nil
+    )
+    powerwall = OpenStruct.new(
+      power_watts:         defined?($powerwall_battery_power) ? $powerwall_battery_power.to_f : 0.0,
+      soc_percent:         defined?($powerwall_soc_percent)   ? $powerwall_soc_percent.to_f   : 0.0
+    )
+    heating   = OpenStruct.new(
+      heating_watts_current: defined?($heating_watts_current) ? $heating_watts_current.to_f   : 0.0
+    )
+
+    # Wallbox nur übergeben, wenn der letzte Abruf erfolgreich war (sonst nil = nicht erreichbar)
+    wallbox = nil
+    if defined?($wallbox_reachable) && $wallbox_reachable == true
+      wallbox = OpenStruct.new(
+        watts:             defined?($wallbox_watts) ? $wallbox_watts.to_f : 0.0,
+        kwh_today:         defined?($wallbox_kwh_current_day) ? kwh_or_nil($wallbox_kwh_current_day) : nil,
+        vehicle_connected: defined?($wallbox_vehicle_connected) ? $wallbox_vehicle_connected == true : false,
+        reachable:         true
+      )
+    end
+
+    payload = build_energyflow_payload(grid, solar, powerwall, heating, wallbox)
+    payload.merge!(energyflow_daily_kwh)
+    send_event('energyflow', payload)
+  rescue => e
+    puts "[EnergyFlow] Error: #{e.message}"
+  end
 end

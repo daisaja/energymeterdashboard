@@ -199,6 +199,8 @@ class EnergyflowTest < Minitest::Test
 
   def test_daily_kwh_payload_contains_house_kwh
     saved = DAILY_GLOBALS.to_h { |g| [g, eval(g.to_s)] }
+    saved_init = $day_state_initialized
+    $day_state_initialized       = true
     $kwh_supply_current_day      = 10.0
     $solar_kwh_current_day       = 3.0
     $balcony_kwh_current_day     = 0.5
@@ -214,5 +216,26 @@ class EnergyflowTest < Minitest::Test
     assert_nil energyflow_daily_kwh[:house_kwh]
   ensure
     saved.each { |g, v| eval("#{g} = v") }
+    $day_state_initialized = saved_init
+  end
+
+  def test_daily_kwh_house_nil_while_grid_day_job_not_initialized
+    saved = DAILY_GLOBALS.to_h { |g| [g, eval(g.to_s)] }
+    saved_init = $day_state_initialized
+    $kwh_supply_current_day      = 0.0
+    $solar_kwh_current_day       = 3.0
+    $balcony_kwh_current_day     = 0.5
+    $kwh_feed_current_day        = 0.0
+    $battery_out_kwh_current_day = 2.0
+    $battery_in_kwh_current_day  = 1.5
+
+    $day_state_initialized = false
+    assert_nil energyflow_daily_kwh[:house_kwh]
+
+    $day_state_initialized = true
+    assert_equal 4.0, energyflow_daily_kwh[:house_kwh]
+  ensure
+    saved.each { |g, v| eval("#{g} = v") }
+    $day_state_initialized = saved_init
   end
 end
