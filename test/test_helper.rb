@@ -16,6 +16,7 @@ ENV['INFLUXDB_TOKEN']     = 'test-token'
 ENV['POWERWALL_HOST']     = '192.168.178.200'
 ENV['POWERWALL_EMAIL']    = 'test@example.com'
 ENV['POWERWALL_PASSWORD'] = 'testpassword'
+ENV['WALL_CONNECTOR_HOST'] = '192.168.178.180'
 
 CONTENT_TYPE_JSON = 'Content-Type'
 APPLICATION_JSON  = 'application/json'

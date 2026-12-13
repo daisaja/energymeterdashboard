@@ -45,10 +45,12 @@ bundle install
 - `heating_meter_client.rb` - Heating consumption
 - `solar_meter_client.rb` - SMA inverter (Firmware 2.13.33.R / 3.10.10.R)
 - `opendtu_meter_client.rb` - OpenDTU API (`/api/livedata/status`)
+- `wall_connector_client.rb` - Tesla Wall Connector Gen 3, lokale API (`/api/1/vitals`, `/api/1/lifetime`)
 
 ### Required Environment Variables
 - `GRID_METER_HOST` - Volkszähler host IP
 - `OPENDTU_HOST` - OpenDTU inverter host IP
+- `WALL_CONNECTOR_HOST` - Tesla Wall Connector host IP (optional, fehlt sie, gilt die Wallbox als nicht erreichbar)
 
 ## Testing
 
