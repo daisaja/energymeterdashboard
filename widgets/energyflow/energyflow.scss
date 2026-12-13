@@ -55,7 +55,7 @@
   }
 
   .node-circle {
-    fill: rgba(18, 18, 18, 0.55);
+    fill: rgba(150, 150, 150, 0.16);  // helles, leicht transparentes Grau
     stroke-width: 4;
 
     &.solar    { stroke: $c-solar; }

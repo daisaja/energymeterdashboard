@@ -1,7 +1,7 @@
 class Dashing.Energyflow extends Dashing.Widget
 
   THRESHOLD = 50    # Watts below which a flow is considered inactive
-  FLOWS = ['roof-house', 'balcony-house', 'grid-house', 'house-heatpump', 'house-battery', 'house-car']
+  FLOWS = ['balcony-roof', 'roof-house', 'grid-house', 'house-heatpump', 'house-battery', 'house-car']
   HOUSE_CIRCUMFERENCE = 2 * Math.PI * 62   # Haus-Ring r=62
 
   # Unicode chars from Climacons-Font (matches climacons-font.css index mapping)
@@ -47,6 +47,7 @@ class Dashing.Energyflow extends Dashing.Widget
     @setText('val-grid-out',     @fmtW(data.grid_feed_w))
     @setText('val-grid-kwh',     @fmtKwh(data.grid_kwh))
     @setText('val-house',        @fmtW(data.house_w))
+    @setText('val-house-kwh',    @fmtKwh(data.house_kwh))
     @setText('val-heatpump',     @fmtW(data.heatpump_w))
     # heatpump_kwh ist null, wenn die YouLess-Tagesdaten veraltet sind → "–"
     @setText('val-heatpump-kwh', @fmtKwh(data.heatpump_kwh))
@@ -56,8 +57,9 @@ class Dashing.Energyflow extends Dashing.Widget
     @updateCar(data)
 
     # ─── Flüsse (Pfadrichtung = Namensrichtung) ──────────────
-    @setFlow('roof-house',    data.roof_w,    false)
-    @setFlow('balcony-house', data.balcony_w, false)
+    # Kette Balkon → Dach → Haus: die Linie Dach→Haus trägt beide PV-Quellen
+    @setFlow('balcony-roof', data.balcony_w, false)
+    @setFlow('roof-house',   (data.roof_w or 0) + (data.balcony_w or 0), false)
     # Netz: Bezug vorwärts (Netz → Haus), Einspeisung rückwärts (Haus → Netz)
     if (data.grid_supply_w or 0) >= THRESHOLD
       @setFlow('grid-house', data.grid_supply_w, false)

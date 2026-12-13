@@ -2,9 +2,9 @@
   <svg viewBox="0 0 760 445" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="energyflow-svg">
 
     <!--
-      Layout (Stern durch das Haus):
-                (Dach)      (Balkon)      Wetter
-                    \         /
+      Layout (Kette Balkon → Dach → Haus, Stern durch das Haus):
+         (Balkon) ──── (Dach)                 Wetter
+                         │
       ( Netz ) ────── ( Haus ) ────── ( WP )
                     /         \
              (Batterie)       (Auto)
@@ -16,8 +16,8 @@
     -->
 
     <!-- ═══ FLOW PATHS (drawn behind nodes) ═══ -->
-    <path id="flow-roof-house"      data-flow="roof-house"      class="flow-path" d="M 310,116.9 L 343.4,167.1"/>
-    <path id="flow-balcony-house"   data-flow="balcony-house"   class="flow-path" d="M 450,116.9 L 416.6,167.1"/>
+    <path id="flow-balcony-roof"    data-flow="balcony-roof"    class="flow-path" d="M 250,72 L 330,72"/>
+    <path id="flow-roof-house"      data-flow="roof-house"      class="flow-path" d="M 380,122 L 380,160"/>
     <path id="flow-grid-house"      data-flow="grid-house"      class="flow-path" d="M 150,222 L 314,222"/>
     <path id="flow-house-heatpump"  data-flow="house-heatpump"  class="flow-path" d="M 446,222 L 610,222"/>
     <path id="flow-house-battery"   data-flow="house-battery"   class="flow-path" d="M 343.4,276.9 L 310,327.1"/>
@@ -27,8 +27,8 @@
     <circle id="dot-roof-house" data-flow-dot="roof-house" class="flow-dot solar" r="5">
       <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-roof-house" xlink:href="#flow-roof-house"/></animateMotion>
     </circle>
-    <circle id="dot-balcony-house" data-flow-dot="balcony-house" class="flow-dot balcony" r="5">
-      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-balcony-house" xlink:href="#flow-balcony-house"/></animateMotion>
+    <circle id="dot-balcony-roof" data-flow-dot="balcony-roof" class="flow-dot balcony" r="5">
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-balcony-roof" xlink:href="#flow-balcony-roof"/></animateMotion>
     </circle>
     <circle id="dot-grid-house" data-flow-dot="grid-house" class="flow-dot grid" r="5">
       <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-grid-house" xlink:href="#flow-grid-house"/></animateMotion>
@@ -45,8 +45,8 @@
 
     <!-- ═══ NODES ═══ -->
 
-    <!-- Dach (SMA): oben links (280, 72) -->
-    <g class="ef-node" id="node-roof" transform="translate(280,72)">
+    <!-- Dach (SMA): oben direkt über dem Haus (380, 72) -->
+    <g class="ef-node" id="node-roof" transform="translate(380,72)">
       <circle class="node-circle solar" r="50"/>
       <text class="node-label" text-anchor="middle" dy="-58">Dach</text>
       <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-14">&#xf185;</text>
@@ -54,8 +54,8 @@
       <text class="node-kwh" id="val-roof-kwh" text-anchor="middle" dy="30">-- kWh</text>
     </g>
 
-    <!-- Balkon (OpenDTU): oben rechts (480, 72) -->
-    <g class="ef-node" id="node-balcony" transform="translate(480,72)">
+    <!-- Balkon (OpenDTU): oben links neben dem Dach (200, 72) -->
+    <g class="ef-node" id="node-balcony" transform="translate(200,72)">
       <circle class="node-circle balcony" r="50"/>
       <text class="node-label" text-anchor="middle" dy="-58">Balkon</text>
       <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-14">&#xf1ad;</text>
@@ -84,8 +84,9 @@
         <circle class="house-seg battery" r="62" stroke-dasharray="0 389.6" stroke-dashoffset="0"/>
       </g>
       <text class="node-label" text-anchor="middle" dy="82">Haus</text>
-      <text class="node-icon" font-family="FontAwesome" font-size="32" text-anchor="middle" dy="-6">&#xf015;</text>
-      <text class="node-value large" id="val-house" text-anchor="middle" dy="26">-- W</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="32" text-anchor="middle" dy="-12">&#xf015;</text>
+      <text class="node-value large" id="val-house" text-anchor="middle" dy="18">-- W</text>
+      <text class="node-kwh" id="val-house-kwh" text-anchor="middle" dy="39">-- kWh</text>
     </g>
 
     <!-- Wärmepumpe: rechts (670, 222) -->
