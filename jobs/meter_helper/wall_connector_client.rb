@@ -6,6 +6,7 @@ class WallConnectorClient
 
   # Unterhalb dieser Leistung (Rauschen im Leerlauf) gilt die Wallbox als nicht ladend
   NOISE_THRESHOLD_WATTS = 50
+  HTTP_TIMEOUT_SECONDS = 5
   PHASES = %w[A B C].freeze
 
   attr_reader :power_watts, :session_kwh, :lifetime_kwh, :vehicle_connected, :charging, :reachable
@@ -22,8 +23,8 @@ class WallConnectorClient
       return restore_last_values
     end
 
-    vitals = HTTParty.get("http://#{@host}/api/1/vitals").parsed_response
-    lifetime = HTTParty.get("http://#{@host}/api/1/lifetime").parsed_response
+    vitals = get_json('vitals')
+    lifetime = get_json('lifetime')
 
     @charging = vitals['contactor_closed'] == true
     @vehicle_connected = vitals['vehicle_connected'] == true
@@ -70,6 +71,15 @@ class WallConnectorClient
   end
 
   private
+
+  # Wallbox hängt im WLAN: kurzer Timeout; Fehlerstatus oder Nicht-JSON gelten als Ausfall
+  def get_json(endpoint)
+    response = HTTParty.get("http://#{@host}/api/1/#{endpoint}", timeout: HTTP_TIMEOUT_SECONDS)
+    body = response.parsed_response
+    raise "Unerwartete Antwort von #{endpoint} (HTTP #{response.code})" unless response.success? && body.is_a?(Hash)
+
+    body
+  end
 
   # Σ Spannung × Strom über alle Phasen, nur bei geschlossenem Schütz
   # (im Leerlauf meldet die Wallbox Reststrom bei ~0 V)

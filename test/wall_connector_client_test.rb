@@ -82,6 +82,25 @@ class WallConnectorClientTest < Minitest::Test
     assert_equal(4224.262, wc.lifetime_kwh)
   end
 
+  def test_http_error_keeps_last_values
+    stub_wall_connector(phases(230.0, 16.0, true))
+    assert_equal(11040.0, WallConnectorClient.new.power_watts)
+
+    WebMock.reset!
+    stub_request(:get, VITALS_URL).to_return(status: 500, body: '<html>Fehler</html>')
+    wc = WallConnectorClient.new
+    assert_equal(false, wc.reachable)
+    assert_equal(11040.0, wc.power_watts)
+    assert_equal(true, wc.charging)
+  end
+
+  def test_non_json_success_body_is_unreachable
+    stub_request(:get, VITALS_URL).to_return(status: 200, body: '<html>', headers: { CONTENT_TYPE_JSON => 'text/html' })
+    wc = WallConnectorClient.new
+    assert_equal(false, wc.reachable)
+    assert_nil(wc.lifetime_kwh)
+  end
+
   def test_missing_host_env
     original = ENV['WALL_CONNECTOR_HOST']
     [nil, ''].each do |value|
