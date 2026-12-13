@@ -99,6 +99,8 @@ def current_day_state(now = Time.now)
     'supply_baseline' => $meter_count_supply_yesterday,
     'feed_baseline'   => $meter_count_feed_yesterday,
     'last_supply'     => $kwh_supply_last_day,
-    'last_feed'       => $kwh_feed_last_day
+    'last_feed'       => $kwh_feed_last_day,
+    'wallbox_date'     => $wallbox_day_key,
+    'wallbox_baseline' => $wallbox_day_baseline
   }
 end
