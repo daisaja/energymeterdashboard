@@ -21,7 +21,7 @@ Der User hat dafür einen Screenshot der Power Flow Card Plus gezeigt. Gewählt 
 ## Nicht-Ziele
 
 - Keine HA-Topologie mit Linien **zwischen** den Quellen (Variante A, verworfen).
-- Keine Tesla-Cloud-API, kein Auto-Akkustand, keine Steuerung des Ladevorgangs.
+- Keine Tesla-Cloud-API, kein Auto-Akkustand, keine Steuerung des Ladevorgangs, keine Monatssumme für das Auto.
 - Kein InfluxDB-Export der Wallbox-Werte (kann später kommen).
 - Keine Änderungen an anderen Dashboards. `$solar_watts_combined` behält seine Bedeutung (SMA + OpenDTU), weil `/p2` und InfluxDB es nutzen.
 
@@ -45,7 +45,7 @@ Der User hat B gewählt.
 viewBox bleibt `0 0 760 445` (Kachel 4×2, siehe Notiz zur SVG-Scaling-Falle: keine negativen y-Werte).
 
 ```
- Wetter         (Dach)      (Balkon)
+                (Dach)      (Balkon)      Wetter
                     ╲         ╱
   ( Netz ) ────── ( Haus ) ────── ( WP )
                     ╱         ╲
@@ -64,7 +64,7 @@ Startwerte für die Mittelpunkte (r = Radius):
 | Batterie | (285, 375) | 55 |
 | Auto | (475, 375) | 55 |
 
-Das **Wetter-Panel wandert nach oben links** (heute oben rechts bei `translate(548,0)`), weil oben rechts sonst mit dem Balkon-Knoten kollidiert. Es ist 204 px breit und ~110 px hoch und passt über den Netz-Knoten (dessen Oberkante liegt bei y≈155). Die genauen Koordinaten darf der Builder anpassen, solange sich nichts überlappt und alles im Browser bei 1920×1080 sichtbar ist.
+Das **Wetter-Panel bleibt oben rechts** bei `translate(548,0)` (Wunsch des Users). Es reicht von x=548 bis x≈752 und bis y≈110. Der Balkon-Knoten bei (475,70) mit r=55 endet bei x=530, der Abstand zum Panel beträgt also nur ~18 px. Wird das zu eng, dürfen Dach und Balkon gemeinsam nach links rücken (z. B. 265/455). Die genauen Koordinaten darf der Builder anpassen, solange sich nichts überlappt und alles im Browser bei 1920×1080 sichtbar ist.
 
 ## Inhalt der Knoten
 
@@ -78,11 +78,11 @@ Die Beschriftung steht wie bei HA **außerhalb** des Rings (über oder unter dem
 | Haus | Icon, Verbrauch W, Ring mit Quellen-Anteilen | Formel unverändert (`current_consumption`) |
 | WP | Icon (Propeller wie heute), Leistung W, heute kWh | wie heute, „– kWh“ bei veralteten YouLess-Daten |
 | Batterie | Icon, SoC %, `↓ Laden W`, `↑ Entladen W` | wie heute (`$powerwall_*`) |
-| Auto | Icon, Ladeleistung W, Sitzung kWh | Wallbox, siehe unten |
+| Auto | Icon, Ladeleistung W, heute kWh | Wallbox, siehe unten |
 
-**Auto ohne Fahrzeug:** Ist `vehicle_connected` false, wird der Knoten abgedunkelt (z. B. Opazität 0,4) und zeigt „nicht verbunden“ statt kWh. **Wallbox nicht erreichbar:** „– W“ / „– kWh“, Knoten abgedunkelt.
+**Auto ohne Fahrzeug:** Ist `vehicle_connected` false, wird der Knoten abgedunkelt (z. B. Opazität 0,4). Die Tagessumme bleibt sichtbar, weil heute schon geladen worden sein kann; statt der Leistung steht „nicht verbunden“. **Wallbox nicht erreichbar:** „– W“ / „– kWh“, Knoten abgedunkelt.
 
-**Sitzung statt Tagessumme beim Auto** (Entscheidung von Claude): `session_energy_wh` kommt direkt von der Wallbox und braucht keinen gespeicherten Tagesstartwert. Eine Tagessumme aus dem Lebenszeit-Zähler `/api/1/lifetime` `energy_wh` wäre möglich, bräuchte aber eine weitere Baseline in `state.json` (siehe Rollover-Regeln). Kann später folgen.
+**Tagessumme beim Auto** (Wunsch des Users): geladene Energie seit 00:00, siehe „Tagessumme der Wallbox“ unter Datenseite.
 
 ## Farben (Entscheidung von Claude)
 
@@ -116,10 +116,11 @@ Inaktive Linien bleiben als dezente graue Linie sichtbar.
 **Wallbox-Client** `jobs/meter_helper/wall_connector_client.rb`, Muster wie `opendtu_meter_client.rb`:
 - Host aus `ENV['WALL_CONNECTOR_HOST']` (beim User `192.168.178.172`).
 - `GET /api/1/vitals`. Leistung = Σ (voltageX_v × currentX_a) über die Phasen A, B, C. Bei offenem Schütz (`contactor_closed` false) ist das ≈ 0. Werte unter 50 W als 0 behandeln (Rauschen: im Leerlauf meldet die Wallbox ~0,3 A bei 0–6 V).
-- Liefert: `power_watts`, `session_kwh` (= `session_energy_wh` / 1000), `vehicle_connected`, `charging` (= `contactor_closed`).
+- Zusätzlich `GET /api/1/lifetime` für den Gesamtzähler `energy_wh` (am 2026-12-13: 4224262 Wh).
+- Liefert: `power_watts`, `session_kwh` (= `session_energy_wh` / 1000), `lifetime_kwh` (= `energy_wh` / 1000, nil wenn ≤ 0), `vehicle_connected`, `charging` (= `contactor_closed`).
 - `@@last_values` und `begin/rescue` wie bei den anderen Clients. Zusätzlich ein Merker, ob der letzte Abruf erfolgreich war, damit das Widget „nicht erreichbar“ zeigen kann.
 
-Echte Antwort vom 2026-12-13 (Auto steckt, lädt nicht), als Fixture für Tests:
+Echte `vitals`-Antwort vom 2026-12-13 (Auto steckt, lädt nicht), als Fixture für Tests:
 
 ```json
 {"contactor_closed":false,"vehicle_connected":true,"session_s":25730,"grid_v":228.6,"grid_hz":49.931,"vehicle_current_a":0.4,"currentA_a":0.0,"currentB_a":0.4,"currentC_a":0.3,"currentN_a":0.0,"voltageA_v":5.8,"voltageB_v":0.0,"voltageC_v":0.0,"relay_k1_v":11.9,"relay_k2_v":0.0,"pcba_temp_c":11.0,"handle_temp_c":7.5,"mcu_temp_c":19.5,"uptime_s":25730,"input_thermopile_uv":-238,"prox_v":0.0,"pilot_high_v":8.8,"pilot_low_v":-11.8,"session_energy_wh":22476.100,"config_status":5,"evse_state":4,"current_alerts":[],"evse_not_ready_reasons":[]}
@@ -127,7 +128,15 @@ Echte Antwort vom 2026-12-13 (Auto steckt, lädt nicht), als Fixture für Tests:
 
 Für einen Ladevorgang gibt es noch keine echte Antwort. Testdaten dafür ableiten (z. B. 3 Phasen × 230 V × 16 A ≈ 11 kW, `contactor_closed` true).
 
-**Neuer Job** `jobs/wall_connector.rb` (alle 5 s, `:overlap => false`, `if defined?(SCHEDULER)` wie die anderen testbaren Jobs). Setzt Globals `$wallbox_watts`, `$wallbox_session_kwh`, `$wallbox_vehicle_connected`, `$wallbox_reachable`.
+**Neuer Job** `jobs/wall_connector.rb` (alle 5 s, `:overlap => false`, `if defined?(SCHEDULER)` wie die anderen testbaren Jobs). Setzt Globals `$wallbox_watts`, `$wallbox_kwh_current_day`, `$wallbox_vehicle_connected`, `$wallbox_reachable`.
+
+**Tagessumme der Wallbox:** Tagessumme = `lifetime_kwh` jetzt − Tagesstartwert. Der Startwert folgt den bestehenden Rollover-Regeln (Notiz „State-Persistenz“, `rollover_due?` in den Tages-/Monatsjobs):
+- Eigener Perioden-Key (`'%Y-%m-%d'`), Rollover genau einmal pro Tag, nie bei einem Zählerstand ≤ 0 oder nil.
+- Der Startwert wird im Abschnitt `day` von `state.json` gespeichert (neue Keys z. B. `wallbox_date`, `wallbox_baseline`, über `current_day_state`). Abwärtskompatibel: Fehlt der Key oder ist das Datum nicht heute, wird der aktuelle Zählerstand zum Startwert. Ein gespeicherter Startwert ≤ 0 wird verworfen.
+- Ist die Wallbox um Mitternacht nicht erreichbar, wird der Startwert beim ersten erfolgreichen Abruf nachgeholt (wie die Zusatzzähler im Monatsjob). Was zwischen 00:00 und diesem Abruf geladen wurde, fehlt dann. Bekannte, akzeptierte Ungenauigkeit.
+- Nach dem Setzen eines neuen Startwerts `save_all_state` aufrufen (schreibt nur, wenn Tag und Monat initialisiert sind; sonst nimmt der nächste reguläre Speichervorgang den Wert mit).
+
+**Risiko, beim ersten Ladevorgang zu prüfen:** Ob `lifetime.energy_wh` während des Ladens laufend steigt oder erst am Ende einer Sitzung, ist nicht belegt (das Auto lud am 2026-12-13 nicht). Steigt er nur am Sitzungsende, ist die Tagessumme während des Ladens zu niedrig. Ausweichweg: die Tagessumme aus den positiven Änderungen von `session_energy_wh` aufsummieren (Rücksprung = neue Sitzung), die laufende Summe ebenfalls im `day`-Abschnitt speichern. Der Builder baut zuerst die einfache Variante und prüft sie beim nächsten Ladevorgang.
 
 **`jobs/solar_watts.rb`** setzt zusätzlich `$solar_watts_roof` (SMA) und `$solar_watts_balcony` (OpenDTU) sowie `$balcony_kwh_current_day` (OpenDTU `yield_day` / 1000). `$solar_watts_combined` bleibt unverändert.
 
@@ -137,7 +146,7 @@ Für einen Ladevorgang gibt es noch keine echte Antwort. Testdaten dafür ableit
 
 ## Tests
 
-- TDD für Client (WebMock, Fixture oben plus Ladefall plus Fehlerfälle), Payload-Builder und Haus-Anteile. Muster: zeitabhängige Funktionen bekommen `now` als Parameter (Minitest 6 kann `Time.stub` nicht).
+- TDD für Client (WebMock, Fixture oben plus Ladefall plus Fehlerfälle), Tagessumme mit Rollover (Tageswechsel, Zählerstand 0/nil, fehlender oder veralteter Key in `state.json`, Nachholen nach Ausfall), Payload-Builder und Haus-Anteile. Muster: zeitabhängige Funktionen bekommen `now` als Parameter (Minitest 6 kann `Time.stub` nicht).
 - `test/widgets_test.rb` muss grün bleiben.
 - Frontend: Ruby-Tests laden das Widget nicht. Prüfung im Browser lokal (`set -a; source .env; set +a; STATE_FILE=/tmp/energymeter-state.json bundle exec smashing start`), Screenshots bei 1920×1080, inklusive simuliertem Ladefall per `POST /widgets/energyflow` mit `auth_token` `YOUR_AUTH_TOKEN`. Der User prüft vor dem Merge selbst im Browser.
 
