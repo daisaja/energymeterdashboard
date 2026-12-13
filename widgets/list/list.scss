@@ -36,6 +36,21 @@ $moreinfo-color:    rgba(255, 255, 255, 0.7);
 
   .list-nostyle {
     list-style: none;
+
+    // Beschriftung links, Wert rechts in derselben Zeile. Mit float rutschten
+    // die Werte bei umbrechenden Beschriftungen neben die falsche Zeile.
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 17px;
+      margin-bottom: 4px;
+    }
+
+    .value {
+      float: none;
+      white-space: nowrap;
+    }
   }
 
   .label {
