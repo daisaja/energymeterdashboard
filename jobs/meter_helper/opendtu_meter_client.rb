@@ -3,7 +3,7 @@ require 'httparty'
 class OpenDTUMeterClient
   @@last_values = {}
 
-  attr_reader :power_watts, :yield_day, :yield_total, :yield_total_kwh
+  attr_reader :power_watts, :yield_day, :yield_total, :yield_total_kwh, :reachable
 
   def initialize
     @opendtu_host = ENV['OPENDTU_HOST']
@@ -20,6 +20,7 @@ class OpenDTUMeterClient
     # YieldTotal ist bereits in kWh; fuer Monatsdeltas mit 3 Nachkommastellen, nil wenn <= 0
     total_kwh = response.parsed_response['total']['YieldTotal']['v'].to_f
     @yield_total_kwh = total_kwh > 0 ? total_kwh.round(3) : nil
+    @reachable = true
     save_values
   rescue Errno::EHOSTUNREACH, Errno::ECONNREFUSED => e
     puts "[OpenDTU] Verbindung zu #{@opendtu_host} fehlgeschlagen: Gerät nicht erreichbar"
@@ -38,7 +39,10 @@ class OpenDTUMeterClient
     }
   end
 
+  # Ohne erfolgreichen Abruf: letzte Werte (bzw. 0.0), reachable = false, damit Aufrufer
+  # die 0.0-Fallbacks nicht für gültige Messwerte halten.
   def restore_last_values
+    @reachable = false
     @power_watts = @@last_values[:power_watts] || 0.0
     @yield_day = @@last_values[:yield_day] || 0.0
     @yield_total = @@last_values[:yield_total] || 0.0

@@ -9,6 +9,10 @@ require_relative 'grid_meter_client'
 # Ladereihenfolge denselben Zustand nutzen.
 DAY_COUNTER_NAMES = %i[wallbox bat_out bat_in].freeze
 
+# Jeder Smashing-Job läuft in einem eigenen Thread: Das verzögerte Laden aus state.json
+# ist per Mutex geschützt, damit kein Thread ungeladene Zähler sieht oder doppelt lädt.
+DAY_COUNTER_LOAD_MUTEX = Mutex.new unless defined?(DAY_COUNTER_LOAD_MUTEX)
+
 def reset_day_counters
   $day_counters        = DAY_COUNTER_NAMES.to_h { |name| [name, { key: nil, baseline: nil }] }
   $day_counters_loaded = false
@@ -16,9 +20,19 @@ end
 
 reset_day_counters
 
+# Lädt den gespeicherten Zustand genau einmal (double-checked). Das Flag wird erst gesetzt,
+# wenn alle Startwerte übernommen sind. Der Mutex wird nur hier gehalten, nie während
+# save_all_state (das über current_day_state wieder hierher führt).
+def ensure_day_counters_loaded(today)
+  return if $day_counters_loaded
+
+  DAY_COUNTER_LOAD_MUTEX.synchronize do
+    load_day_counters(today) unless $day_counters_loaded
+  end
+end
+
 # Übernimmt gespeicherte Startwerte nur, wenn sie von heute und > 0 sind.
 def load_day_counters(today)
-  $day_counters_loaded = true
   day = (StateManager.load || {})['day'] || {}
   DAY_COUNTER_NAMES.each do |name|
     baseline = day["#{name}_baseline"]
@@ -27,6 +41,7 @@ def load_day_counters(today)
     puts "[DayCounter] Startwert #{name} aus State übernommen (#{baseline} kWh)"
     $day_counters[name] = { key: today, baseline: baseline.to_f }
   end
+  $day_counters_loaded = true
 end
 
 # Tagesdelta eines Zählers seit 00:00 (Zählerstand minus Tagesstartwert, >= 0, 1 Stelle).
@@ -35,7 +50,7 @@ end
 # beim ersten gültigen Zählerstand nachgeholt.
 def day_counter_kwh(name, reading, now = Time.now)
   today = now.strftime('%Y-%m-%d')
-  load_day_counters(today) unless $day_counters_loaded
+  ensure_day_counters_loaded(today)
 
   return nil unless reading.to_f > 0
 
@@ -55,9 +70,16 @@ end
 # sonst überschreibt ein früher Speichervorgang (Netz-Jobs vor dem ersten Geräte-Tick)
 # die gespeicherten Startwerte mit nil.
 def day_counter_state(now = Time.now)
-  load_day_counters(now.strftime('%Y-%m-%d')) unless $day_counters_loaded
+  ensure_day_counters_loaded(now.strftime('%Y-%m-%d'))
   DAY_COUNTER_NAMES.each_with_object({}) do |name, state|
     state["#{name}_date"]     = $day_counters[name][:key]
     state["#{name}_baseline"] = $day_counters[name][:baseline]
   end
+end
+
+# Perioden-Key ('%Y-%m-%d') des aktuellen Startwerts eines Zählers, nil wenn noch keiner
+# gesetzt ist. Damit erkennt energyflow, ob ein Tageswert von heute stammt.
+def day_counter_key(name, now = Time.now)
+  ensure_day_counters_loaded(now.strftime('%Y-%m-%d'))
+  $day_counters.fetch(name)[:key]
 end

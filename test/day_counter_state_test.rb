@@ -130,6 +130,45 @@ class DayCounterStateTest < Minitest::Test
     assert_equal(3.5, day_counter_kwh(:bat_out, 11903.509, DAY))
   end
 
+  def test_snapshot_right_after_load_contains_persisted_baselines
+    write_state('bat_out_date' => '2026-12-13', 'bat_out_baseline' => 11900.0,
+                'bat_in_date' => '2026-12-13', 'bat_in_baseline' => 13640.0,
+                'wallbox_date' => '2026-12-13', 'wallbox_baseline' => 4200.0)
+    state = day_counter_state(DAY)
+    assert_equal(11900.0, state['bat_out_baseline'])
+    assert_equal(13640.0, state['bat_in_baseline'])
+    assert_equal(4200.0, state['wallbox_baseline'])
+    assert_equal('2026-12-13', state['wallbox_date'])
+  end
+
+  # Scheduler-Threads: Solange ein Thread lädt, darf ein anderer weder ungeladene Zähler
+  # sehen noch ein zweites Mal laden.
+  def test_concurrent_access_waits_for_load_and_loads_once
+    write_state('bat_out_date' => '2026-12-13', 'bat_out_baseline' => 11900.0,
+                'bat_in_date' => '2026-12-13', 'bat_in_baseline' => 13640.0)
+    original = StateManager.method(:load)
+    loads = 0
+    StateManager.define_singleton_method(:load) do
+      loads += 1
+      sleep 0.05
+      original.call
+    end
+    snapshots = Array.new(4) { Thread.new { day_counter_state(DAY) } }.map(&:value)
+    kwh = Thread.new { day_counter_kwh(:bat_out, 11903.509, DAY) }.value
+
+    assert_equal(1, loads)
+    snapshots.each { |s| assert_equal(11900.0, s['bat_out_baseline']) }
+    assert_equal(3.5, kwh)
+  ensure
+    StateManager.define_singleton_method(:load, original) if original
+  end
+
+  def test_current_key_accessor
+    assert_nil(day_counter_key(:bat_out, DAY))
+    day_counter_kwh(:bat_out, 11903.509, DAY)
+    assert_equal('2026-12-13', day_counter_key(:bat_out, DAY))
+  end
+
   def test_day_counter_state_keys
     day_counter_kwh(:bat_in, 13640.678, DAY)
     state = day_counter_state(DAY)

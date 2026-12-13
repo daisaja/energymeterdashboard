@@ -1,26 +1,51 @@
 require 'ostruct'
 require_relative 'grid_watts'
+require_relative 'meter_helper/day_counter_state'
 
 # Tageswerte (kWh seit 00:00) aus den Globals der einzelnen Jobs für den Payload.
-def energyflow_daily_kwh
-  # Bezug/Einspeisung starten mit 0.0 und bleiben es, solange der Netz-Tagesjob nicht
-  # initialisiert ist (z.B. vzlogger nicht erreichbar): dann nil statt eines falschen Werts.
-  grid_day_ready = defined?($day_state_initialized) && $day_state_initialized == true
-  house = house_kwh_today(
-    grid_day_ready && defined?($kwh_supply_current_day) ? kwh_or_nil($kwh_supply_current_day) : nil,
-    defined?($solar_kwh_current_day)       ? kwh_or_nil($solar_kwh_current_day)       : nil,
-    defined?($balcony_kwh_current_day)     ? kwh_or_nil($balcony_kwh_current_day)     : nil,
-    grid_day_ready && defined?($kwh_feed_current_day)   ? kwh_or_nil($kwh_feed_current_day)   : nil,
-    defined?($battery_out_kwh_current_day) ? kwh_or_nil($battery_out_kwh_current_day) : nil,
-    defined?($battery_in_kwh_current_day)  ? kwh_or_nil($battery_in_kwh_current_day)  : nil
-  )
+# Ein Eingang zählt nur, wenn sein Perioden-Key heute ist: War vzlogger oder die Powerwall
+# über Mitternacht offline, stehen in den Globals noch die Summen von gestern (dann nil).
+def energyflow_daily_kwh(now = Time.now)
+  today   = now.strftime('%Y-%m-%d')
+  supply  = grid_day_kwh(defined?($kwh_supply_current_day) ? $kwh_supply_current_day : nil, today)
+  feed    = grid_day_kwh(defined?($kwh_feed_current_day) ? $kwh_feed_current_day : nil, today)
+  roof    = defined?($solar_kwh_current_day)   ? kwh_or_nil($solar_kwh_current_day)   : nil
+  balcony = defined?($balcony_kwh_current_day) ? kwh_or_nil($balcony_kwh_current_day) : nil
+  bat_out = day_counter_kwh_today(:bat_out, defined?($battery_out_kwh_current_day) ? $battery_out_kwh_current_day : nil, now)
+  bat_in  = day_counter_kwh_today(:bat_in,  defined?($battery_in_kwh_current_day)  ? $battery_in_kwh_current_day  : nil, now)
   {
-    solar_kwh:    defined?($solar_kwh_current_day)    ? $solar_kwh_current_day.to_f    : 0.0,
-    grid_kwh:     defined?($kwh_supply_current_day)   ? $kwh_supply_current_day.to_f   : 0.0,
+    solar_kwh:    roof,
+    grid_kwh:     supply,
     heatpump_kwh: defined?($heatpump_kwh_current_day) ? kwh_or_nil($heatpump_kwh_current_day) : nil,
-    balcony_kwh:  defined?($balcony_kwh_current_day)  ? $balcony_kwh_current_day.to_f  : 0.0,
-    house_kwh:    house
+    balcony_kwh:  balcony,
+    house_kwh:    house_kwh_today(supply, roof, balcony, feed, bat_out, bat_in)
   }
+end
+
+# Bezug/Einspeisung starten mit 0.0 und bleiben es, solange der Netz-Tagesjob nicht
+# initialisiert ist (z.B. vzlogger nicht erreichbar); nach Mitternacht bleiben sie bis zum
+# nächsten Rollover auf dem Stand von gestern. In beiden Fällen nil statt eines falschen Werts.
+def grid_day_kwh(value, today)
+  ready = defined?($day_state_initialized) && $day_state_initialized == true &&
+          defined?($day_period_key) && $day_period_key == today
+  ready ? kwh_or_nil(value) : nil
+end
+
+# Tageswert eines Tageszählers (Wallbox, Batterie) nur, wenn sein Startwert von heute ist.
+def day_counter_kwh_today(name, value, now = Time.now)
+  day_counter_key(name, now) == now.strftime('%Y-%m-%d') ? kwh_or_nil(value) : nil
+end
+
+# Wallbox-Werte für den Payload; nil, wenn der letzte Abruf nicht erfolgreich war.
+def energyflow_wallbox(now = Time.now)
+  return nil unless defined?($wallbox_reachable) && $wallbox_reachable == true
+
+  OpenStruct.new(
+    watts:             defined?($wallbox_watts) ? $wallbox_watts.to_f : 0.0,
+    kwh_today:         day_counter_kwh_today(:wallbox, defined?($wallbox_kwh_current_day) ? $wallbox_kwh_current_day : nil, now),
+    vehicle_connected: defined?($wallbox_vehicle_connected) ? $wallbox_vehicle_connected == true : false,
+    reachable:         true
+  )
 end
 
 # Tagesverbrauch des Hauses aus Zählerständen: Bezug + Dach + Balkon − Einspeisung
@@ -133,19 +158,9 @@ if defined?(SCHEDULER)
       heating_watts_current: defined?($heating_watts_current) ? $heating_watts_current.to_f   : 0.0
     )
 
-    # Wallbox nur übergeben, wenn der letzte Abruf erfolgreich war (sonst nil = nicht erreichbar)
-    wallbox = nil
-    if defined?($wallbox_reachable) && $wallbox_reachable == true
-      wallbox = OpenStruct.new(
-        watts:             defined?($wallbox_watts) ? $wallbox_watts.to_f : 0.0,
-        kwh_today:         defined?($wallbox_kwh_current_day) ? kwh_or_nil($wallbox_kwh_current_day) : nil,
-        vehicle_connected: defined?($wallbox_vehicle_connected) ? $wallbox_vehicle_connected == true : false,
-        reachable:         true
-      )
-    end
-
-    payload = build_energyflow_payload(grid, solar, powerwall, heating, wallbox)
-    payload.merge!(energyflow_daily_kwh)
+    now = Time.now
+    payload = build_energyflow_payload(grid, solar, powerwall, heating, energyflow_wallbox(now))
+    payload.merge!(energyflow_daily_kwh(now))
     send_event('energyflow', payload)
   rescue => e
     puts "[EnergyFlow] Error: #{e.message}"
