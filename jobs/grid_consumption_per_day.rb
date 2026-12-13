@@ -1,6 +1,6 @@
 require_relative 'meter_helper/grid_meter_client'
 require_relative 'meter_helper/state_manager'
-require_relative 'meter_helper/wallbox_day_state'
+require_relative 'meter_helper/day_counter_state'
 
 $kwh_supply_last_day          = 0.0
 $kwh_supply_current_day       = 0.0
@@ -95,16 +95,13 @@ def save_all_state(now = Time.now)
 end
 
 def current_day_state(now = Time.now)
-  # Gespeicherten Wallbox-Startwert vor dem ersten Schreiben laden, sonst überschreibt
-  # ein früher Speichervorgang ihn mit nil (der Wallbox-Job lädt sonst erst im ersten Tick).
-  load_wallbox_state(now.strftime('%Y-%m-%d')) unless $wallbox_state_loaded
+  # Tageszähler (Wallbox, Batterie) laden ihren gespeicherten Startwert selbst vor dem
+  # ersten Schreiben, damit ein früher Speichervorgang ihn nicht mit nil überschreibt.
   {
     'date'             => $day_period_key || now.strftime('%Y-%m-%d'),
     'supply_baseline'  => $meter_count_supply_yesterday,
     'feed_baseline'    => $meter_count_feed_yesterday,
     'last_supply'      => $kwh_supply_last_day,
-    'last_feed'        => $kwh_feed_last_day,
-    'wallbox_date'     => $wallbox_day_key,
-    'wallbox_baseline' => $wallbox_day_baseline
-  }
+    'last_feed'        => $kwh_feed_last_day
+  }.merge(day_counter_state(now))
 end

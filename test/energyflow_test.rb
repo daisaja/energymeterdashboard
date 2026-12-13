@@ -179,4 +179,40 @@ class EnergyflowTest < Minitest::Test
     assert_equal 25, payload[:share_grid]
     assert_equal 25, payload[:share_battery]
   end
+
+  def test_house_kwh_today_sums_counters
+    # Bezug 10 + Dach 3 + Balkon 0,5 - Einspeisung 1 + Entladen 2 - Laden 1,5
+    assert_equal 13.0, house_kwh_today(10.0, 3.0, 0.5, 1.0, 2.0, 1.5)
+  end
+
+  def test_house_kwh_today_nil_when_any_input_missing
+    assert_nil house_kwh_today(10.0, 3.0, 0.5, 1.0, nil, 1.5)
+    assert_nil house_kwh_today(nil, 3.0, 0.5, 1.0, 2.0, 1.5)
+  end
+
+  def test_house_kwh_today_never_negative
+    assert_equal 0.0, house_kwh_today(0.0, 1.0, 0.0, 5.0, 0.0, 0.0)
+  end
+
+  DAILY_GLOBALS = %i[$kwh_supply_current_day $solar_kwh_current_day $balcony_kwh_current_day
+                     $kwh_feed_current_day $battery_out_kwh_current_day $battery_in_kwh_current_day].freeze
+
+  def test_daily_kwh_payload_contains_house_kwh
+    saved = DAILY_GLOBALS.to_h { |g| [g, eval(g.to_s)] }
+    $kwh_supply_current_day      = 10.0
+    $solar_kwh_current_day       = 3.0
+    $balcony_kwh_current_day     = 0.5
+    $kwh_feed_current_day        = 1.0
+    $battery_out_kwh_current_day = 2.0
+    $battery_in_kwh_current_day  = 1.5
+    daily = energyflow_daily_kwh
+    assert_equal 13.0, daily[:house_kwh]
+    assert_equal 3.0,  daily[:solar_kwh]
+    assert_equal 10.0, daily[:grid_kwh]
+
+    $battery_in_kwh_current_day = nil
+    assert_nil energyflow_daily_kwh[:house_kwh]
+  ensure
+    saved.each { |g, v| eval("#{g} = v") }
+  end
 end

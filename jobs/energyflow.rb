@@ -34,14 +34,41 @@ if defined?(SCHEDULER)
     end
 
     payload = build_energyflow_payload(grid, solar, powerwall, heating, wallbox)
-    payload[:solar_kwh]    = defined?($solar_kwh_current_day)    ? $solar_kwh_current_day.to_f    : 0.0
-    payload[:grid_kwh]     = defined?($kwh_supply_current_day)   ? $kwh_supply_current_day.to_f   : 0.0
-    payload[:heatpump_kwh] = defined?($heatpump_kwh_current_day) ? kwh_or_nil($heatpump_kwh_current_day) : nil
-    payload[:balcony_kwh]  = defined?($balcony_kwh_current_day)  ? $balcony_kwh_current_day.to_f  : 0.0
+    payload.merge!(energyflow_daily_kwh)
     send_event('energyflow', payload)
   rescue => e
     puts "[EnergyFlow] Error: #{e.message}"
   end
+end
+
+# Tageswerte (kWh seit 00:00) aus den Globals der einzelnen Jobs für den Payload.
+def energyflow_daily_kwh
+  house = house_kwh_today(
+    defined?($kwh_supply_current_day)      ? kwh_or_nil($kwh_supply_current_day)      : nil,
+    defined?($solar_kwh_current_day)       ? kwh_or_nil($solar_kwh_current_day)       : nil,
+    defined?($balcony_kwh_current_day)     ? kwh_or_nil($balcony_kwh_current_day)     : nil,
+    defined?($kwh_feed_current_day)        ? kwh_or_nil($kwh_feed_current_day)        : nil,
+    defined?($battery_out_kwh_current_day) ? kwh_or_nil($battery_out_kwh_current_day) : nil,
+    defined?($battery_in_kwh_current_day)  ? kwh_or_nil($battery_in_kwh_current_day)  : nil
+  )
+  {
+    solar_kwh:    defined?($solar_kwh_current_day)    ? $solar_kwh_current_day.to_f    : 0.0,
+    grid_kwh:     defined?($kwh_supply_current_day)   ? $kwh_supply_current_day.to_f   : 0.0,
+    heatpump_kwh: defined?($heatpump_kwh_current_day) ? kwh_or_nil($heatpump_kwh_current_day) : nil,
+    balcony_kwh:  defined?($balcony_kwh_current_day)  ? $balcony_kwh_current_day.to_f  : 0.0,
+    house_kwh:    house
+  }
+end
+
+# Tagesverbrauch des Hauses aus Zählerständen: Bezug + Dach + Balkon − Einspeisung
+# + Batterie-Entladung − Batterie-Ladung, auf >= 0 begrenzt. Die Wallbox hängt hinter dem
+# Netzzähler und steckt schon im Bezug. nil, wenn ein Eingang fehlt (Widget zeigt "–").
+def house_kwh_today(supply_kwh, roof_kwh, balcony_kwh, feed_kwh, bat_out_kwh, bat_in_kwh)
+  inputs = [supply_kwh, roof_kwh, balcony_kwh, feed_kwh, bat_out_kwh, bat_in_kwh]
+  return nil if inputs.any?(&:nil?)
+
+  total = supply_kwh + roof_kwh + balcony_kwh - feed_kwh + bat_out_kwh - bat_in_kwh
+  [total, 0].max.to_f.round(1)
 end
 
 # Unbekannter kWh-Wert (nil, z.B. veraltete YouLess-Daten) bleibt nil,

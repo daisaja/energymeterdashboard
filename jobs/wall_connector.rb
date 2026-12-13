@@ -1,7 +1,7 @@
 require_relative 'meter_helper/wall_connector_client'
 require_relative 'meter_helper/grid_meter_client'
 require_relative 'meter_helper/state_manager'
-require_relative 'meter_helper/wallbox_day_state'
+require_relative 'meter_helper/day_counter_state'
 
 $wallbox_watts             = 0.0
 $wallbox_kwh_current_day   = nil
@@ -27,21 +27,8 @@ def update_wallbox_globals(client, now = Time.now)
   $wallbox_kwh_current_day = kwh_today unless kwh_today.nil? && !client.reachable
 end
 
-# Tagessumme der geladenen Energie seit 00:00 (Lebenszeit-Zähler minus Tagesstartwert).
-# Ein Zählerstand nil/<= 0 wird nie Startwert und liefert nil (Rollover-Regeln wie in den
-# Netzzähler-Jobs). Ist die Wallbox um Mitternacht offline, wird der Startwert beim ersten
-# gültigen Abruf nachgeholt.
+# Tagessumme der geladenen Energie seit 00:00 (Lebenszeit-Zähler minus Tagesstartwert),
+# Regeln siehe day_counter_kwh.
 def wallbox_kwh_today(lifetime_kwh, now = Time.now)
-  today = now.strftime('%Y-%m-%d')
-  load_wallbox_state(today) unless $wallbox_state_loaded
-
-  return nil unless lifetime_kwh.to_f > 0
-
-  if rollover_due?($wallbox_day_key, today, lifetime_kwh) || $wallbox_day_baseline.nil?
-    $wallbox_day_baseline = lifetime_kwh
-    $wallbox_day_key      = today
-    save_all_state(now)
-  end
-
-  [lifetime_kwh - $wallbox_day_baseline, 0].max.round(1)
+  day_counter_kwh(:wallbox, lifetime_kwh, now)
 end

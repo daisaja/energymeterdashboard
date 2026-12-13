@@ -5,9 +5,10 @@ class PowerwallClient
   @@auth_token = nil
   @@last_values = {}
 
-  attr_reader :soc_percent, :power_watts, :stored_kwh, :battery_exported_kwh, :battery_imported_kwh
+  attr_reader :reachable, :soc_percent, :power_watts, :stored_kwh, :battery_exported_kwh, :battery_imported_kwh
 
   def initialize
+    @reachable = false
     @host = ENV['POWERWALL_HOST']
     @base_url = "https://#{@host}"
     fetch_data
@@ -70,6 +71,7 @@ class PowerwallClient
     @battery_exported_kwh = wh_to_kwh(battery['energy_exported'])
     @battery_imported_kwh = wh_to_kwh(battery['energy_imported'])
     save_values
+    @reachable = true
   end
 
   def wh_to_kwh(wh)
@@ -86,7 +88,10 @@ class PowerwallClient
     }
   end
 
+  # Nicht erreichbar: letzte Werte zeigen, aber als veraltet markieren (reachable = false),
+  # damit kein Tageszähler einen veralteten Stand als Startwert übernimmt.
   def restore_last_values
+    @reachable = false
     @soc_percent = @@last_values[:soc_percent] || 0.0
     @power_watts = @@last_values[:power_watts] || 0.0
     @stored_kwh  = @@last_values[:stored_kwh]  || 0.0
