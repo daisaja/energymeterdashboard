@@ -3,9 +3,9 @@ require_relative '../jobs/grid_watts'
 
 class GridWattsTest < Minitest::Test
   # Vorzeichen-Konvention (PowerwallClient): positiv = Laden, negativ = Entladen
-  # Gesamtlast = Solar + Netzbezug - Einspeisung + Batterie-Entladung
-  # Batterie-Laden ist im Zähler bereits sichtbar (keine Extra-Korrektur nötig).
-  # Batterie-Entladen ist für den Zähler unsichtbar → muss addiert werden.
+  # Hausverbrauch = Solar + Netzbezug - Einspeisung + Batterie-Entladung - Batterie-Laden
+  # (Energiebilanz hinter dem Zähler). Die Powerwall ist Speicher, kein Verbraucher:
+  # Strom, der in sie fließt, zählt erst beim Entladen als Verbrauch.
 
   def test_current_consumption_without_battery
     # Solar: 3000W, Bezug: 500W, keine Einspeisung, keine Batterie
@@ -24,10 +24,14 @@ class GridWattsTest < Minitest::Test
   end
 
   def test_current_consumption_battery_charging
-    # Batterie lädt 2000W → battery_power = +2000, battery_discharge = 0
-    # Laden bereits im Zähler sichtbar → keine Korrektur
-    # Gesamtlast = 5000 + 0 - 1000 + 0 = 4000 (Haus 2000W + Batterieladen 2000W)
-    assert_equal(4000, current_consumption(5000, 0, 1000, 2000))
+    # Batterie lädt 2000W → battery_power = +2000
+    # Haus = 5000 + 0 - 1000 + 0 - 2000 = 2000 (das Laden zählt nicht als Verbrauch)
+    assert_equal(2000, current_consumption(5000, 0, 1000, 2000))
+  end
+
+  def test_current_consumption_never_negative
+    # Messrauschen: Laden + Einspeisung größer als Solar → Haus 0 statt negativ
+    assert_equal(0, current_consumption(100, 0, 80, 50))
   end
 
   def test_current_consumption_defaults_battery_to_zero

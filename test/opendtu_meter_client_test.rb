@@ -75,4 +75,26 @@ class OpenDTUMeterClientTest < Minitest::Test
 
     assert_nil(OpenDTUMeterClient.new.yield_total_kwh)
   end
+
+  def test_opendtu_reachable_after_successful_fetch
+    stub_opendtu(opendtu_response)
+    assert_equal(true, OpenDTUMeterClient.new.reachable)
+  end
+
+  def test_opendtu_not_reachable_on_error_without_history
+    OpenDTUMeterClient.class_variable_set(:@@last_values, {})
+    stub_request(:get, OPENDTU_URL).to_raise(Errno::ECONNREFUSED)
+    assert_equal(false, OpenDTUMeterClient.new.reachable)
+  end
+
+  def test_opendtu_not_reachable_when_restoring_last_values
+    stub_opendtu(opendtu_response)
+    OpenDTUMeterClient.new
+    WebMock.reset!
+    stub_request(:get, OPENDTU_URL).to_return(status: 500, body: 'kaputt')
+
+    opendtu = OpenDTUMeterClient.new
+    assert_equal(false, opendtu.reachable)
+    assert_equal(13.0, opendtu.yield_day)   # letzter gültiger Wert bleibt erhalten
+  end
 end

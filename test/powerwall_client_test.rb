@@ -146,4 +146,16 @@ class PowerwallClientTest < Minitest::Test
     assert_equal(11_903.509, client.battery_exported_kwh)
     assert_equal(13_640.678, client.battery_imported_kwh)
   end
+
+  def test_powerwall_client_reachable_after_success_and_not_after_error
+    stub_login
+    stub_metrics
+    assert_equal(true, PowerwallClient.new.reachable)
+
+    WebMock.reset!
+    stub_request(:get, POWERWALL_SOE_URL).to_raise(Errno::ECONNREFUSED)
+    client = PowerwallClient.new
+    assert_equal(false, client.reachable)
+    assert_equal(11_903.509, client.battery_exported_kwh)   # veralteter Stand bleibt sichtbar
+  end
 end

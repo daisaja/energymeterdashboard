@@ -11,75 +11,120 @@
     height: 100%;
   }
 
+  // ─── Colors (Ringe/Punkte; auf dunklem Grund aufgehellt) ──
+  $c-solar:    #e09a1a;  // Dach (Basis #c8860a)
+  $c-balcony:  #f2c14e;  // Balkon, helleres Gelb-Orange
+  $c-grid:     #4a8fe0;  // Netz (Basis #2a6db5)
+  $c-heatpump: #d2703c;  // WP (Basis #a0522d)
+  $c-battery:  #4caf50;  // Batterie (Basis #2e7d32)
+  $c-car:      #64c8f0;  // Auto, helles Blau/Cyan
+
   // ─── Flow paths ───────────────────────────────────────────
+  // Inaktiv: dezente graue Linie. Bewegung übernimmt der Punkt (.flow-dot).
   .flow-path {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.12);
-    stroke-width: 5;
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 2;
     stroke-linecap: round;
-    stroke-dasharray: none;
     transition: stroke 0.5s ease;
 
+    // Aktiver Fluss: Linie leicht heller, die Bewegung zeigt der Punkt
     &.active {
-      stroke: rgba(255, 255, 255, 0.75);
-      stroke-dasharray: 8 18;
-      animation: flow-forward 1.8s linear infinite;
-    }
-
-    &.active.reverse {
-      animation: flow-reverse 1.8s linear infinite;
+      stroke: rgba(255, 255, 255, 0.35);
     }
   }
 
-  @keyframes flow-forward {
-    from { stroke-dashoffset: 26; }
-    to   { stroke-dashoffset: 0; }
-  }
+  .flow-dot {
+    visibility: hidden;
+    stroke: none;
 
-  @keyframes flow-reverse {
-    from { stroke-dashoffset: 0; }
-    to   { stroke-dashoffset: 26; }
+    &.active { visibility: visible; }
+
+    &.solar    { fill: $c-solar; }
+    &.balcony  { fill: $c-balcony; }
+    &.grid     { fill: $c-grid; }
+    &.heatpump { fill: $c-heatpump; }
+    &.battery  { fill: $c-battery; }
+    &.car      { fill: $c-car; }
   }
 
   // ─── Nodes ────────────────────────────────────────────────
-  .node-circle {
-    stroke: rgba(255, 255, 255, 0.25);
-    stroke-width: 2;
+  .ef-node {
+    transition: opacity 0.5s ease;
+    &.dimmed { opacity: 0.4; }
+  }
 
-    &.solar    { fill: #c8860a; }  // amber
-    &.grid     { fill: #2a6db5; }  // blue
-    &.house    { fill: #5a5a5a; }  // neutral grey
-    &.heatpump { fill: #a0522d; }  // sienna
-    &.battery  { fill: #2e7d32; }  // green
+  .node-circle {
+    fill: rgba(150, 150, 150, 0.16);  // helles, leicht transparentes Grau
+    stroke-width: 4;
+
+    &.solar    { stroke: $c-solar; }
+    &.balcony  { stroke: $c-balcony; }
+    &.grid     { stroke: $c-grid; }
+    &.house    { stroke: rgba(255, 255, 255, 0.18); }
+    &.heatpump { stroke: $c-heatpump; }
+    &.battery  { stroke: $c-battery; }
+    &.car      { stroke: $c-car; }
+  }
+
+  // Haus-Ring: Segmente über dem grauen Grundring
+  .house-seg {
+    fill: none;
+    stroke-width: 4;
+
+    &.solar   { stroke: $c-solar; }
+    &.grid    { stroke: $c-grid; }
+    &.battery { stroke: $c-battery; }
   }
 
   .node-icon {
     fill: rgba(255, 255, 255, 0.9);
   }
 
+  .node-icon-shape {
+    fill: rgba(255, 255, 255, 0.9);
+  }
+
+  #node-roof     .node-icon { fill: $c-solar; }
+  #node-balcony  .node-icon { fill: $c-balcony; }
+  #node-grid     .node-icon { fill: $c-grid; }
+  #node-house    .node-icon { fill: rgba(255, 255, 255, 0.85); }
+  #node-heatpump .node-icon-shape { fill: $c-heatpump; }
+  #node-battery  .node-icon { fill: $c-battery; }
+  #node-car      .node-icon { fill: $c-car; }
+
   .node-label {
-    fill: rgba(255, 255, 255, 0.65);
-    font-size: 16px;
-    font-weight: 300;
+    fill: rgba(255, 255, 255, 0.7);
+    font-size: 14px;
+    font-weight: 400;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
   }
 
   .node-value {
     fill: #ffffff;
-    font-size: 19px;
+    font-size: 17px;
     font-weight: 600;
+
+    &.small { font-size: 14px; }
+    &.large { font-size: 20px; }
+    &.note  { font-size: 11px; font-weight: 400; }
+  }
+
+  .node-arrow {
+    fill: rgba(255, 255, 255, 0.6);
+    font-weight: 400;
   }
 
   .node-kwh {
     fill: rgba(255, 255, 255, 0.55);
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 400;
   }
 
   .node-soc {
-    fill: #a5d6a7;
-    font-size: 19px;
+    fill: lighten($c-battery, 20%);
+    font-size: 16px;
     font-weight: 600;
   }
 
