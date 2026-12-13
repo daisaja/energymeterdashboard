@@ -13,6 +13,9 @@ DAY_COUNTER_NAMES = %i[wallbox bat_out bat_in].freeze
 # ist per Mutex geschützt, damit kein Thread ungeladene Zähler sieht oder doppelt lädt.
 DAY_COUNTER_LOAD_MUTEX = Mutex.new unless defined?(DAY_COUNTER_LOAD_MUTEX)
 
+
+DATE_FORMAT = '%Y-%m-%d'
+
 def reset_day_counters
   $day_counters        = DAY_COUNTER_NAMES.to_h { |name| [name, { key: nil, baseline: nil }] }
   $day_counters_loaded = false
@@ -49,7 +52,7 @@ end
 # Netzzähler-Jobs). War das Gerät um Mitternacht nicht erreichbar, wird der Startwert
 # beim ersten gültigen Zählerstand nachgeholt.
 def day_counter_kwh(name, reading, now = Time.now)
-  today = now.strftime('%Y-%m-%d')
+  today = now.strftime(DATE_FORMAT)
   ensure_day_counters_loaded(today)
 
   return nil unless reading.to_f > 0
@@ -70,7 +73,7 @@ end
 # sonst überschreibt ein früher Speichervorgang (Netz-Jobs vor dem ersten Geräte-Tick)
 # die gespeicherten Startwerte mit nil.
 def day_counter_state(now = Time.now)
-  ensure_day_counters_loaded(now.strftime('%Y-%m-%d'))
+  ensure_day_counters_loaded(now.strftime(DATE_FORMAT))
   DAY_COUNTER_NAMES.each_with_object({}) do |name, state|
     state["#{name}_date"]     = $day_counters[name][:key]
     state["#{name}_baseline"] = $day_counters[name][:baseline]
@@ -80,6 +83,6 @@ end
 # Perioden-Key ('%Y-%m-%d') des aktuellen Startwerts eines Zählers, nil wenn noch keiner
 # gesetzt ist. Damit erkennt energyflow, ob ein Tageswert von heute stammt.
 def day_counter_key(name, now = Time.now)
-  ensure_day_counters_loaded(now.strftime('%Y-%m-%d'))
+  ensure_day_counters_loaded(now.strftime(DATE_FORMAT))
   $day_counters.fetch(name)[:key]
 end
