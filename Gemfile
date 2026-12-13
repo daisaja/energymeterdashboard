@@ -20,6 +20,7 @@ group :test do
   gem "minitest"
   gem "rake"
   gem "simplecov", require: false
+  gem "simplecov_json_formatter", require: false
   gem "webmock", require: false
 end
 

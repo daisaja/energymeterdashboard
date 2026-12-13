@@ -6,6 +6,8 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=daisaja_energymeterdashboard&metric=coverage)](https://sonarcloud.io/summary/new_code?id=daisaja_energymeterdashboard)
 [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=daisaja_energymeterdashboard&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=daisaja_energymeterdashboard)
 
+SonarCloud analysis runs in GitHub Actions after the tests. Add a `SONAR_TOKEN` repository secret with a SonarCloud token to enable analysis and publish coverage.
+
 Check out http://smashing.github.io/smashing for more information.
 
 ## Docker
