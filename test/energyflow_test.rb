@@ -52,8 +52,8 @@ class EnergyflowTest < Minitest::Test
     assert_equal 1500, payload[:house_w]    # 1000 solar + 500 discharge
   end
 
-  def test_battery_charging_does_not_add_to_house
-    # Battery charges 800W (power_watts = +800) — charging takes power FROM house, not adds
+  def test_battery_charging_is_not_house_consumption
+    # Batterie lädt 800W: Der Strom geht in den Speicher, nicht in den Hausverbrauch
     payload = build_energyflow_payload(
       OpenStruct.new(grid_supply_current: 0.0, grid_feed_current: 0.0),
       OpenStruct.new(solar_watts_current: 3000),
@@ -61,7 +61,7 @@ class EnergyflowTest < Minitest::Test
       OpenStruct.new(heating_watts_current: 0)
     )
     assert_equal 800,  payload[:battery_w]
-    assert_equal 3000, payload[:house_w]   # battery_discharge = 0, so house = solar only
+    assert_equal 2200, payload[:house_w]   # 3000 Solar - 800 Laden
   end
 
   def test_heatpump_w_from_heating_client

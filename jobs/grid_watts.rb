@@ -22,9 +22,14 @@ if defined?(SCHEDULER)
   end
 end
 
+# Hausverbrauch aus der Energiebilanz hinter dem Zähler:
+# Solar + Bezug - Einspeisung + Batterie-Entladung - Batterie-Laden.
+# Die Powerwall ist Speicher, kein Verbraucher (battery_power: positiv = Laden).
+# Nie negativ (Messrauschen).
 def current_consumption(solar_production, grid_supply, grid_feed, battery_power = 0.0)
+  battery_charge    = [battery_power, 0].max
   battery_discharge = [-battery_power, 0].max
-  return solar_production + grid_supply - grid_feed + battery_discharge
+  [solar_production + grid_supply - grid_feed + battery_discharge - battery_charge, 0].max
 end
 
 def report_grid(grid_supply_current, grid_feed_current, current_consumption)

@@ -1,4 +1,5 @@
 require 'ostruct'
+require_relative 'grid_watts'
 
 # Tageswerte (kWh seit 00:00) aus den Globals der einzelnen Jobs für den Payload.
 def energyflow_daily_kwh
@@ -77,12 +78,12 @@ def build_energyflow_payload(grid, solar, powerwall, heating, wallbox = nil)
   # positive = Bezug (supply from grid), negative = Einspeisung (feed into grid)
   grid_w = grid_supply_w - grid_feed_w
 
-  # Battery: positive = charging, negative = discharging
-  # Discharge adds to available power (makes house consumption appear higher)
+  # Batterie: positiv = Laden, negativ = Entladen
   battery_charge    = [battery_w, 0].max
   battery_discharge = [-battery_w, 0].max
+  # Hausverbrauch wie current_consumption (grid_watts.rb): Laden der Powerwall zählt nicht.
   # Das Auto hängt hinter dem Netzzähler und steckt bereits im Bezug: nicht addieren
-  house_w = solar_w + grid_supply_w - grid_feed_w + battery_discharge
+  house_w = current_consumption(solar_w, grid_supply_w, grid_feed_w, battery_w)
 
   shares = house_source_shares(solar_w, grid_supply_w, grid_feed_w, battery_w)
   car_reachable = !wallbox.nil? && wallbox.reachable == true
