@@ -32,8 +32,17 @@ jobs:
           echo "✓ Tests passed successfully" >> $GITHUB_STEP_SUMMARY
         fi
 
+    - name: Check SonarCloud token
+      id: sonar_token
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      run: |
+        if [ -n "$SONAR_TOKEN" ]; then
+          echo "available=true" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Analyze with SonarQube Cloud
-      if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      if: ${{ steps.sonar_token.outputs.available == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       uses: SonarSource/sonarqube-scan-action@v6
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
