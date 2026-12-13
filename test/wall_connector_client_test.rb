@@ -117,7 +117,7 @@ class WallConnectorClientTest < Minitest::Test
   def test_missing_host_is_logged_only_once
     original = ENV['WALL_CONNECTOR_HOST']
     ENV.delete('WALL_CONNECTOR_HOST')
-    out, _ = capture_io { 3.times { WallConnectorClient.new } }
+    out = capture_io { 3.times { WallConnectorClient.new } }.first
     assert_equal(1, out.scan('WALL_CONNECTOR_HOST nicht gesetzt').size)
   ensure
     ENV['WALL_CONNECTOR_HOST'] = original
@@ -126,5 +126,14 @@ class WallConnectorClientTest < Minitest::Test
   def test_lifetime_zero_is_nil
     stub_wall_connector({}, energy_wh: 0)
     assert_nil(WallConnectorClient.new.lifetime_kwh)
+  end
+
+  # Unerwartete Antworten lösen eine eigene Exception-Klasse aus (wird im Client gefangen)
+  def test_unexpected_response_raises_response_error
+    stub_request(:get, VITALS_URL).to_return(status: 500, body: '<html>Fehler</html>')
+    wc = WallConnectorClient.new
+    assert_operator(WallConnectorClient::ResponseError, :<, StandardError)
+    error = assert_raises(WallConnectorClient::ResponseError) { wc.send(:get_json, 'vitals') }
+    assert_match(/HTTP 500/, error.message)
   end
 end

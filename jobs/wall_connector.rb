@@ -9,7 +9,7 @@ $wallbox_vehicle_connected = false
 $wallbox_reachable         = false
 
 if defined?(SCHEDULER)
-  SCHEDULER.every '5s', :first_in => 0, :overlap => false do |job|
+  SCHEDULER.every '5s', :first_in => 0, :overlap => false do
     update_wallbox_globals(WallConnectorClient.new)
   end
 end

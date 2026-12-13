@@ -1,28 +1,17 @@
 require_relative 'test_helper'
-require_relative '../jobs/grid_consumption_per_day'
-require_relative '../jobs/grid_consumption_per_month'
+require_relative 'support/day_counter_test_helper'
 require_relative '../jobs/powerwall'
-require 'fileutils'
-require 'tmpdir'
 require 'ostruct'
 
 class PowerwallJobTest < Minitest::Test
   DAY = Time.new(2026, 12, 13, 14, 0)
 
+  include DayCounterTestHelper
+
   def setup
-    @tmp_dir = Dir.mktmpdir
-    ENV['STATE_FILE'] = File.join(@tmp_dir, 'state.json')
-    $day_state_initialized   = true
-    $month_state_initialized = true
-    $day_period_key = '2026-12-13'
-    reset_day_counters
+    super
     $battery_out_kwh_current_day = nil
     $battery_in_kwh_current_day  = nil
-  end
-
-  def teardown
-    ENV.delete('STATE_FILE')
-    FileUtils.remove_entry(@tmp_dir)
   end
 
   def client(reachable:, out:, inn:)

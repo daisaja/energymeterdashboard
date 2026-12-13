@@ -34,7 +34,7 @@ def update_balcony_kwh(opendtu)
 end
 
 if defined?(SCHEDULER)
-  SCHEDULER.every '2s', :first_in => 0, :overlap => false do |job|
+  SCHEDULER.every '2s', :first_in => 0, :overlap => false do
     solar_measurements = SolarMeasurements.new()
     opendtu_measures = OpenDTUMeterClient.new()
 

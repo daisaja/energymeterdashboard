@@ -140,7 +140,7 @@ if defined?(SCHEDULER)
   # Reads live values from globals set by individual jobs (grid_watts, solar_watts,
   # heating_watts, powerwall) — no own HTTP calls to avoid duplicate connections
   # and race conditions on shared class state (@@last_values, @@auth_token).
-  SCHEDULER.every '3s', :first_in => 0, :overlap => false do |job|
+  SCHEDULER.every '3s', :first_in => 0, :overlap => false do
     grid      = OpenStruct.new(
       grid_supply_current: defined?($grid_supply_kw)          ? $grid_supply_kw.to_f          : 0.0,
       grid_feed_current:   defined?($grid_feed_kw)            ? $grid_feed_kw.to_f            : 0.0

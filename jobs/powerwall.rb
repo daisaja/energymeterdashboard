@@ -18,7 +18,7 @@ def update_powerwall_globals(client, now = Time.now)
 end
 
 if defined?(SCHEDULER)
-  SCHEDULER.every '5s', :first_in => 0, :overlap => false do |job|
+  SCHEDULER.every '5s', :first_in => 0, :overlap => false do
     client = PowerwallClient.new
     update_powerwall_globals(client)
 

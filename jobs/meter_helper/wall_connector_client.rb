@@ -2,6 +2,9 @@ require 'httparty'
 
 # Tesla Wall Connector Gen 3, lokale API (ohne Authentifizierung)
 class WallConnectorClient
+  # Fehlerstatus oder Nicht-JSON von der Wallbox-API
+  class ResponseError < StandardError; end
+
   @@last_values = {}
   @@missing_host_logged = false
 
@@ -13,7 +16,7 @@ class WallConnectorClient
   attr_reader :power_watts, :session_kwh, :lifetime_kwh, :vehicle_connected, :charging, :reachable
 
   def initialize
-    @host = ENV['WALL_CONNECTOR_HOST']
+    @host = ENV.fetch('WALL_CONNECTOR_HOST', nil)
     fetch_data_from_wall_connector
   end
 
@@ -79,7 +82,7 @@ class WallConnectorClient
   def get_json(endpoint)
     response = HTTParty.get("http://#{@host}/api/1/#{endpoint}", timeout: HTTP_TIMEOUT_SECONDS)
     body = response.parsed_response
-    raise "Unerwartete Antwort von #{endpoint} (HTTP #{response.code})" unless response.success? && body.is_a?(Hash)
+    raise ResponseError, "Unerwartete Antwort von #{endpoint} (HTTP #{response.code})" unless response.success? && body.is_a?(Hash)
 
     body
   end
