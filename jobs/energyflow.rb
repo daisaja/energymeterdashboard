@@ -10,7 +10,9 @@ if defined?(SCHEDULER)
       grid_feed_current:   defined?($grid_feed_kw)            ? $grid_feed_kw.to_f            : 0.0
     )
     solar     = OpenStruct.new(
-      solar_watts_current: defined?($solar_watts_combined)    ? $solar_watts_combined.to_f    : 0.0
+      solar_watts_current: defined?($solar_watts_combined)    ? $solar_watts_combined.to_f    : 0.0,
+      roof_watts:          defined?($solar_watts_roof)        ? $solar_watts_roof.to_f        : nil,
+      balcony_watts:       defined?($solar_watts_balcony)     ? $solar_watts_balcony.to_f     : nil
     )
     powerwall = OpenStruct.new(
       power_watts:         defined?($powerwall_battery_power) ? $powerwall_battery_power.to_f : 0.0,
@@ -20,10 +22,22 @@ if defined?(SCHEDULER)
       heating_watts_current: defined?($heating_watts_current) ? $heating_watts_current.to_f   : 0.0
     )
 
-    payload = build_energyflow_payload(grid, solar, powerwall, heating)
+    # Wallbox nur übergeben, wenn der letzte Abruf erfolgreich war (sonst nil = nicht erreichbar)
+    wallbox = nil
+    if defined?($wallbox_reachable) && $wallbox_reachable == true
+      wallbox = OpenStruct.new(
+        watts:             defined?($wallbox_watts) ? $wallbox_watts.to_f : 0.0,
+        kwh_today:         defined?($wallbox_kwh_current_day) ? kwh_or_nil($wallbox_kwh_current_day) : nil,
+        vehicle_connected: defined?($wallbox_vehicle_connected) ? $wallbox_vehicle_connected == true : false,
+        reachable:         true
+      )
+    end
+
+    payload = build_energyflow_payload(grid, solar, powerwall, heating, wallbox)
     payload[:solar_kwh]    = defined?($solar_kwh_current_day)    ? $solar_kwh_current_day.to_f    : 0.0
     payload[:grid_kwh]     = defined?($kwh_supply_current_day)   ? $kwh_supply_current_day.to_f   : 0.0
     payload[:heatpump_kwh] = defined?($heatpump_kwh_current_day) ? kwh_or_nil($heatpump_kwh_current_day) : nil
+    payload[:balcony_kwh]  = defined?($balcony_kwh_current_day)  ? $balcony_kwh_current_day.to_f  : 0.0
     send_event('energyflow', payload)
   rescue => e
     puts "[EnergyFlow] Error: #{e.message}"
@@ -36,21 +50,53 @@ def kwh_or_nil(value)
   value.nil? ? nil : value.to_f
 end
 
-# Extracted for testability — takes duck-typed client objects
-def build_energyflow_payload(grid, solar, powerwall, heating)
+# Anteile der Quellen am Hausverbrauch in Prozent (Summe 100 oder alle 0).
+# battery_w: positiv = Laden, negativ = Entladen.
+def house_source_shares(solar_w, grid_supply_w, grid_feed_w, battery_w)
+  charge    = [battery_w.to_f, 0].max
+  discharge = [-battery_w.to_f, 0].max
+  parts = {
+    solar:   [solar_w.to_f - grid_feed_w.to_f - charge, 0].max,
+    grid:    [grid_supply_w.to_f, 0].max,
+    battery: discharge
+  }
+  total = parts.values.sum
+  return { solar: 0, grid: 0, battery: 0 } if total <= 0
+
+  shares = parts.transform_values { |v| (v * 100.0 / total).round }
+  # Rundungsrest auf den größten Anteil schlagen, damit die Summe genau 100 ist
+  largest = shares.max_by { |_, v| v }.first
+  shares[largest] += 100 - shares.values.sum
+  shares
+end
+
+# Extracted for testability — takes duck-typed client objects.
+# wallbox (optional): watts, kwh_today, vehicle_connected, reachable; nil = nicht erreichbar.
+def build_energyflow_payload(grid, solar, powerwall, heating, wallbox = nil)
   solar_w       = solar.solar_watts_current.to_f
   grid_supply_w = (grid.grid_supply_current * 1000).round(0)
   grid_feed_w   = (grid.grid_feed_current * 1000).round(0)
   battery_w     = powerwall.power_watts.to_f
   heatpump_w    = heating.heating_watts_current.to_f
 
+  # Dach/Balkon: ohne Aufteilung gilt alles als Dach; -1 (Parse-Fehler) wird auf 0 begrenzt
+  roof_raw    = solar.respond_to?(:roof_watts) && !solar.roof_watts.nil? ? solar.roof_watts.to_f : solar_w
+  balcony_raw = solar.respond_to?(:balcony_watts) && !solar.balcony_watts.nil? ? solar.balcony_watts.to_f : 0.0
+  roof_w      = [roof_raw, 0].max
+  balcony_w   = [balcony_raw, 0].max
+
   # positive = Bezug (supply from grid), negative = Einspeisung (feed into grid)
   grid_w = grid_supply_w - grid_feed_w
 
   # Battery: positive = charging, negative = discharging
   # Discharge adds to available power (makes house consumption appear higher)
+  battery_charge    = [battery_w, 0].max
   battery_discharge = [-battery_w, 0].max
+  # Das Auto hängt hinter dem Netzzähler und steckt bereits im Bezug: nicht addieren
   house_w = solar_w + grid_supply_w - grid_feed_w + battery_discharge
+
+  shares = house_source_shares(solar_w, grid_supply_w, grid_feed_w, battery_w)
+  car_reachable = !wallbox.nil? && wallbox.reachable == true
 
   {
     solar_w:     solar_w.round(0),
@@ -58,6 +104,19 @@ def build_energyflow_payload(grid, solar, powerwall, heating)
     battery_w:   battery_w.round(0),
     battery_soc: powerwall.soc_percent,
     house_w:     house_w.round(0),
-    heatpump_w:  heatpump_w.round(0)
+    heatpump_w:  heatpump_w.round(0),
+    roof_w:      roof_w.round(0),
+    balcony_w:   balcony_w.round(0),
+    grid_supply_w:       grid_supply_w,
+    grid_feed_w:         grid_feed_w,
+    battery_charge_w:    battery_charge.round(0),
+    battery_discharge_w: battery_discharge.round(0),
+    car_w:         car_reachable ? wallbox.watts.to_f.round(0) : nil,
+    car_kwh:       car_reachable ? wallbox.kwh_today : nil,
+    car_connected: car_reachable ? wallbox.vehicle_connected == true : false,
+    car_reachable: car_reachable,
+    share_solar:   shares[:solar],
+    share_grid:    shares[:grid],
+    share_battery: shares[:battery]
   }
 end

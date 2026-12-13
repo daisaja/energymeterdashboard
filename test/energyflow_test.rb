@@ -89,4 +89,94 @@ class EnergyflowTest < Minitest::Test
     assert_equal 0.0, kwh_or_nil(0)
     assert_equal 3.4, kwh_or_nil('3.4')
   end
+
+  # --- Quellen-Anteile des Hauses ---
+
+  def test_shares_solar_only
+    assert_equal({ solar: 100, grid: 0, battery: 0 }, house_source_shares(2400, 0, 0, 0))
+  end
+
+  def test_shares_mixed
+    assert_equal({ solar: 50, grid: 25, battery: 25 }, house_source_shares(1000, 500, 0, -500))
+  end
+
+  def test_shares_night_all_zero
+    assert_equal({ solar: 0, grid: 0, battery: 0 }, house_source_shares(0, 0, 0, 0))
+  end
+
+  def test_shares_noise_clamped
+    # Solar 100 W, Einspeisung 80 W, Laden 50 W -> Solar ins Haus negativ, wird auf 0 begrenzt
+    assert_equal({ solar: 0, grid: 100, battery: 0 }, house_source_shares(100, 300, 80, 50))
+  end
+
+  def test_shares_sum_to_100
+    shares = house_source_shares(333, 333, 0, -334)
+    assert_equal 100, shares.values.sum
+  end
+
+  # --- Payload: Dach/Balkon, Richtungen, Wallbox ---
+
+  def payload_for(grid: [0.0, 0.0], solar: {}, battery: 0.0, wallbox: nil)
+    build_energyflow_payload(
+      OpenStruct.new(grid_supply_current: grid[0], grid_feed_current: grid[1]),
+      OpenStruct.new({ solar_watts_current: 0 }.merge(solar)),
+      OpenStruct.new(power_watts: battery, soc_percent: 50),
+      OpenStruct.new(heating_watts_current: 0),
+      wallbox
+    )
+  end
+
+  def test_payload_roof_and_balcony
+    payload = payload_for(solar: { solar_watts_current: 2200, roof_watts: 1800, balcony_watts: 400 })
+    assert_equal 1800, payload[:roof_w]
+    assert_equal 400,  payload[:balcony_w]
+    assert_equal 2200, payload[:solar_w]
+  end
+
+  def test_payload_roof_defaults_to_total_without_split
+    payload = payload_for(solar: { solar_watts_current: 2200 })
+    assert_equal 2200, payload[:roof_w]
+    assert_equal 0,    payload[:balcony_w]
+  end
+
+  def test_payload_clamps_negative_solar
+    payload = payload_for(solar: { solar_watts_current: 400, roof_watts: -1, balcony_watts: 400 })
+    assert_equal 0,   payload[:roof_w]
+    assert_equal 400, payload[:balcony_w]
+  end
+
+  def test_payload_grid_and_battery_directions
+    payload = payload_for(grid: [1.0, 0.0], battery: 300.0)
+    assert_equal 1000, payload[:grid_supply_w]
+    assert_equal 0,    payload[:grid_feed_w]
+    assert_equal 300,  payload[:battery_charge_w]
+    assert_equal 0,    payload[:battery_discharge_w]
+  end
+
+  def test_payload_car
+    wallbox = OpenStruct.new(watts: 11040, kwh_today: 5.7, vehicle_connected: true, reachable: true)
+    payload = payload_for(wallbox: wallbox)
+    assert_equal 11040, payload[:car_w]
+    assert_equal 5.7,   payload[:car_kwh]
+    assert_equal true,  payload[:car_connected]
+    assert_equal true,  payload[:car_reachable]
+
+    payload = payload_for(wallbox: nil)
+    assert_nil payload[:car_w]
+    assert_nil payload[:car_kwh]
+    assert_equal false, payload[:car_reachable]
+  end
+
+  def test_payload_house_unchanged_by_car
+    wallbox = OpenStruct.new(watts: 11040, kwh_today: 5.7, vehicle_connected: true, reachable: true)
+    args = { grid: [2.0, 0.0], solar: { solar_watts_current: 1000 }, battery: -200.0 }
+    assert_equal payload_for(**args)[:house_w], payload_for(**args, wallbox: wallbox)[:house_w]
+  end
+
+  def test_payload_contains_shares
+    payload = payload_for(solar: { solar_watts_current: 1000 }, grid: [0.5, 0.0], battery: -500.0)
+    assert_equal 50, payload[:share_solar]
+    assert_equal 25, payload[:share_grid]
+    assert_equal 25, payload[:share_battery]
+  end
 end
