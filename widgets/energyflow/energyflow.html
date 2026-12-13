@@ -1,5 +1,5 @@
 <div class="energyflow-container">
-  <svg viewBox="0 0 760 445" xmlns="http://www.w3.org/2000/svg" class="energyflow-svg">
+  <svg viewBox="0 0 760 445" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="energyflow-svg">
 
     <!--
       Layout (Stern durch das Haus):
@@ -25,22 +25,22 @@
 
     <!-- ═══ FLOW DOTS (hidden until a flow is active) ═══ -->
     <circle id="dot-roof-house" data-flow-dot="roof-house" class="flow-dot solar" r="5">
-      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-roof-house"/></animateMotion>
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-roof-house" xlink:href="#flow-roof-house"/></animateMotion>
     </circle>
     <circle id="dot-balcony-house" data-flow-dot="balcony-house" class="flow-dot balcony" r="5">
-      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-balcony-house"/></animateMotion>
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-balcony-house" xlink:href="#flow-balcony-house"/></animateMotion>
     </circle>
     <circle id="dot-grid-house" data-flow-dot="grid-house" class="flow-dot grid" r="5">
-      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-grid-house"/></animateMotion>
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-grid-house" xlink:href="#flow-grid-house"/></animateMotion>
     </circle>
     <circle id="dot-house-heatpump" data-flow-dot="house-heatpump" class="flow-dot heatpump" r="5">
-      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-heatpump"/></animateMotion>
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-heatpump" xlink:href="#flow-house-heatpump"/></animateMotion>
     </circle>
     <circle id="dot-house-battery" data-flow-dot="house-battery" class="flow-dot battery" r="5">
-      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-battery"/></animateMotion>
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-battery" xlink:href="#flow-house-battery"/></animateMotion>
     </circle>
     <circle id="dot-house-car" data-flow-dot="house-car" class="flow-dot car" r="5">
-      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-car"/></animateMotion>
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-car" xlink:href="#flow-house-car"/></animateMotion>
     </circle>
 
     <!-- ═══ NODES ═══ -->
@@ -58,7 +58,7 @@
     <g class="ef-node" id="node-balcony" transform="translate(480,72)">
       <circle class="node-circle balcony" r="50"/>
       <text class="node-label" text-anchor="middle" dy="-58">Balkon</text>
-      <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-14">&#xf185;</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-14">&#xf1ad;</text>
       <text class="node-value" id="val-balcony" text-anchor="middle" dy="11">-- W</text>
       <text class="node-kwh" id="val-balcony-kwh" text-anchor="middle" dy="30">-- kWh</text>
     </g>

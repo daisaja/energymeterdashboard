@@ -15,7 +15,6 @@
   $c-solar:    #e09a1a;  // Dach (Basis #c8860a)
   $c-balcony:  #f2c14e;  // Balkon, helleres Gelb-Orange
   $c-grid:     #4a8fe0;  // Netz (Basis #2a6db5)
-  $c-house:    #8a8a8a;  // Haus (Basis #5a5a5a)
   $c-heatpump: #d2703c;  // WP (Basis #a0522d)
   $c-battery:  #4caf50;  // Batterie (Basis #2e7d32)
   $c-car:      #64c8f0;  // Auto, helles Blau/Cyan
@@ -29,7 +28,7 @@
     stroke-linecap: round;
     transition: stroke 0.5s ease;
 
-    // Übergang: alte Coffee-Logik setzt noch .active (Task 6 ersetzt das)
+    // Aktiver Fluss: Linie leicht heller, die Bewegung zeigt der Punkt
     &.active {
       stroke: rgba(255, 255, 255, 0.35);
     }
@@ -109,6 +108,7 @@
 
     &.small { font-size: 14px; }
     &.large { font-size: 20px; }
+    &.note  { font-size: 11px; font-weight: 400; }
   }
 
   .node-arrow {

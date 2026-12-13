@@ -1,19 +1,21 @@
 class Dashing.Energyflow extends Dashing.Widget
 
   THRESHOLD = 50    # Watts below which a flow is considered inactive
+  FLOWS = ['roof-house', 'balcony-house', 'grid-house', 'house-heatpump', 'house-battery', 'house-car']
+  HOUSE_CIRCUMFERENCE = 2 * Math.PI * 62   # Haus-Ring r=62
 
   # Unicode chars from Climacons-Font (matches climacons-font.css index mapping)
   CLIMACON_TO_CHAR =
-    32: '\ue028'  # Sonne
-    26: '\ue000'  # Wolke + Sonne
-    20: '\ue01b'  # Nebel
-    12: '\ue006'  # Regen
-    11: '\ue006'  # Regenschauer
-    9:  '\ue00c'  # Nieselregen
-    18: '\ue00f'  # Schneeregen
-    16: '\ue018'  # Schnee
-    17: '\ue012'  # Schneekörner
-    6:  '\ue015'  # Gewitter
+    32: ''  # Sonne
+    26: ''  # Wolke + Sonne
+    20: ''  # Nebel
+    12: ''  # Regen
+    11: ''  # Regenschauer
+    9:  ''  # Nieselregen
+    18: ''  # Schneeregen
+    16: ''  # Schnee
+    17: ''  # Schneekörner
+    6:  ''  # Gewitter
 
   constructor: ->
     super
@@ -24,9 +26,9 @@ class Dashing.Energyflow extends Dashing.Widget
     Dashing.widgets['weather_temperature'].push(@)
 
   ready: ->
-    # Initial state: all paths inactive
-    paths = @node.querySelectorAll('.flow-path')
-    path.classList.remove('active', 'reverse') for path in paths
+    # Initial state: all flows inactive, house ring empty
+    @setFlow(name, 0, false) for name in FLOWS
+    @setHouseShares(0, 0, 0)
 
   onData: (data) ->
     return unless data
@@ -36,64 +38,93 @@ class Dashing.Energyflow extends Dashing.Widget
       @updateWeather(data)
       return
 
-    # ─── Update node watt displays ───────────────────────────
-    @setText('val-solar',    "#{data.solar_w} W")
-    @setText('val-grid',     "#{Math.abs(data.grid_w)} W")
-    @setText('val-house',    "#{data.house_w} W")
-    @setText('val-heatpump', "#{data.heatpump_w} W")
-    @setText('val-battery',  "#{Math.abs(data.battery_w)} W")
-    @setText('val-soc',      "#{data.battery_soc}%")
-
-    # ─── Update kWh daily totals ─────────────────────────────
-    @setText('val-solar-kwh',    "#{data.solar_kwh} kWh")
-    @setText('val-grid-kwh',     "#{data.grid_kwh} kWh")
+    # ─── Knoten-Werte ────────────────────────────────────────
+    @setText('val-roof',         @fmtW(data.roof_w))
+    @setText('val-roof-kwh',     @fmtKwh(data.solar_kwh))
+    @setText('val-balcony',      @fmtW(data.balcony_w))
+    @setText('val-balcony-kwh',  @fmtKwh(data.balcony_kwh))
+    @setText('val-grid-in',      @fmtW(data.grid_supply_w))
+    @setText('val-grid-out',     @fmtW(data.grid_feed_w))
+    @setText('val-grid-kwh',     @fmtKwh(data.grid_kwh))
+    @setText('val-house',        @fmtW(data.house_w))
+    @setText('val-heatpump',     @fmtW(data.heatpump_w))
     # heatpump_kwh ist null, wenn die YouLess-Tagesdaten veraltet sind → "–"
-    @setText('val-heatpump-kwh', if data.heatpump_kwh? then "#{data.heatpump_kwh} kWh" else '– kWh')
+    @setText('val-heatpump-kwh', @fmtKwh(data.heatpump_kwh))
+    @setText('val-soc',          if data.battery_soc? then "#{Math.round(data.battery_soc)}%" else '–%')
+    @setText('val-battery-in',   @fmtW(data.battery_charge_w))
+    @setText('val-battery-out',  @fmtW(data.battery_discharge_w))
+    @updateCar(data)
 
-    # Grid label flips between Bezug and Einspeisung
-    @setText('lbl-grid', if data.grid_w < -THRESHOLD then 'Einspeisung' else 'Netz')
-
-    # ─── Solar → Haus ────────────────────────────────────────
-    @setFlow('solar-house', data.solar_w > THRESHOLD, false)
-    @setSpeed('solar-house', data.solar_w)
-
-    # ─── Grid ↔ Haus (same path, direction via reverse class) ─
-    if data.grid_w > THRESHOLD
-      @setFlow('grid-house', true, false)   # Bezug: grid → haus
-    else if data.grid_w < -THRESHOLD
-      @setFlow('grid-house', true, true)    # Einspeisung: haus → grid
+    # ─── Flüsse (Pfadrichtung = Namensrichtung) ──────────────
+    @setFlow('roof-house',    data.roof_w,    false)
+    @setFlow('balcony-house', data.balcony_w, false)
+    # Netz: Bezug vorwärts (Netz → Haus), Einspeisung rückwärts (Haus → Netz)
+    if (data.grid_supply_w or 0) >= THRESHOLD
+      @setFlow('grid-house', data.grid_supply_w, false)
     else
-      @setFlow('grid-house', false, false)
-    @setSpeed('grid-house', Math.abs(data.grid_w))
-
-    # ─── Haus → Wärmepumpe ───────────────────────────────────
-    @setFlow('house-heatpump', data.heatpump_w > THRESHOLD, false)
-    @setSpeed('house-heatpump', data.heatpump_w)
-
-    # ─── Haus ↔ Akku (same path, direction via reverse class) ─
-    if data.battery_w > THRESHOLD
-      @setFlow('house-battery', true, false)   # Laden: haus → akku
-    else if data.battery_w < -THRESHOLD
-      @setFlow('house-battery', true, true)    # Entladen: akku → haus
+      @setFlow('grid-house', data.grid_feed_w, true)
+    @setFlow('house-heatpump', data.heatpump_w, false)
+    # Batterie: Laden vorwärts (Haus → Batterie), Entladen rückwärts (Batterie → Haus)
+    if (data.battery_charge_w or 0) >= THRESHOLD
+      @setFlow('house-battery', data.battery_charge_w, false)
     else
-      @setFlow('house-battery', false, false)
-    @setSpeed('house-battery', Math.abs(data.battery_w))
+      @setFlow('house-battery', data.battery_discharge_w, true)
+    @setFlow('house-car', (if data.car_reachable then data.car_w else 0), false)
 
-  # Toggle active/reverse CSS classes on a flow path
-  setFlow: (flowId, active, reverse) ->
-    el = @node.querySelector("[data-flow='#{flowId}']")
-    return unless el
-    el.classList.toggle('active', active)
-    el.classList.toggle('reverse', active and reverse)
+    # ─── Haus-Ring: Quellen-Anteile (Prozent) ────────────────
+    @setHouseShares(data.share_solar, data.share_grid, data.share_battery)
 
-  # Scale animation speed to watt value (faster = more power)
-  # Range: 0.6s at 5000W → 3.0s at 0W
-  setSpeed: (flowId, watts) ->
-    el = @node.querySelector("[data-flow='#{flowId}']")
-    return unless el
-    return unless el.classList.contains('active')
-    speed = Math.max(0.6, 3.0 - (watts / 2000.0))
-    el.style.animationDuration = "#{speed.toFixed(1)}s"
+  # Auto: nicht erreichbar → "– W"/"– kWh"; nicht verbunden → "nicht verbunden",
+  # Tagessumme bleibt sichtbar. In beiden Fällen wird der Knoten abgedunkelt.
+  updateCar: (data) ->
+    reachable = data.car_reachable == true
+    connected = reachable and data.car_connected == true
+    valEl = @node.querySelector('#val-car')
+    if reachable and not connected
+      @setText('val-car', 'nicht verbunden')
+      valEl?.classList.add('note')
+    else
+      @setText('val-car', if reachable then @fmtW(data.car_w) else '– W')
+      valEl?.classList.remove('note')
+    @setText('val-car-kwh', if reachable then @fmtKwh(data.car_kwh) else '– kWh')
+    @node.querySelector('#node-car')?.classList.toggle('dimmed', not connected)
+
+  # Aktiviert den wandernden Punkt eines Flusses ab THRESHOLD Watt.
+  # reverse: Punkt läuft gegen die Pfadrichtung (keyPoints 1;0).
+  # Tempo wie früher setSpeed: 0,6 s bei ≥ 4800 W … 3,0 s bei 0 W.
+  setFlow: (name, watts, reverse) ->
+    w = Math.abs(watts or 0)
+    active = w >= THRESHOLD
+    @node.querySelector("#flow-#{name}")?.classList.toggle('active', active)
+    dot = @node.querySelector("#dot-#{name}")
+    return unless dot
+    dot.classList.toggle('active', active)
+    return unless active
+    anim = dot.querySelector('animateMotion')
+    return unless anim
+    keyPoints = if reverse then '1;0' else '0;1'
+    dur = "#{Math.max(0.6, 3.0 - (w / 2000.0)).toFixed(1)}s"
+    # Nur bei Änderung setzen, sonst springt die Animation bei jedem Update
+    anim.setAttribute('keyPoints', keyPoints) unless anim.getAttribute('keyPoints') == keyPoints
+    anim.setAttribute('dur', dur) unless anim.getAttribute('dur') == dur
+
+  # Segmente des Haus-Rings: Länge = Anteil × Umfang, aneinandergereiht ab oben
+  # (die Gruppe ist um -90° gedreht; negativer Offset schiebt im Uhrzeigersinn weiter).
+  setHouseShares: (solar, grid, battery) ->
+    offset = 0
+    for [cls, share] in [['solar', solar], ['grid', grid], ['battery', battery]]
+      seg = @node.querySelector("#node-house .house-seg.#{cls}")
+      continue unless seg
+      len = Math.max(0, Math.min(100, share or 0)) / 100 * HOUSE_CIRCUMFERENCE
+      seg.setAttribute('stroke-dasharray', "#{len.toFixed(1)} #{HOUSE_CIRCUMFERENCE.toFixed(1)}")
+      seg.setAttribute('stroke-dashoffset', (-offset).toFixed(1))
+      offset += len
+
+  fmtW: (v) ->
+    if v? and isFinite(v) then "#{Math.round(v)} W" else '– W'
+
+  fmtKwh: (v) ->
+    if v? and isFinite(v) then "#{Number(v).toFixed(1)} kWh" else '– kWh'
 
   # Safely update SVG text content by element ID
   setText: (id, text) ->
