@@ -1,79 +1,125 @@
 <div class="energyflow-container">
   <svg viewBox="0 0 760 445" xmlns="http://www.w3.org/2000/svg" class="energyflow-svg">
 
+    <!--
+      Layout (Stern durch das Haus):
+                (Dach)      (Balkon)      Wetter
+                    \         /
+      ( Netz ) ────── ( Haus ) ────── ( WP )
+                    /         \
+             (Batterie)       (Auto)
+
+      Flusspfade: jeder Pfad läuft in Richtung seines Namens (data-flow="a-b": von a nach b).
+      Rückwärts-Flüsse (Einspeisung, Entladen) laufen auf demselben Pfad in Gegenrichtung.
+      Je Fluss gibt es einen Punkt `#dot-<flow>` (class flow-dot, standardmäßig versteckt),
+      dessen <animateMotion> dem Pfad `#flow-<flow>` folgt.
+    -->
+
     <!-- ═══ FLOW PATHS (drawn behind nodes) ═══ -->
+    <path id="flow-roof-house"      data-flow="roof-house"      class="flow-path" d="M 310,116.9 L 343.4,167.1"/>
+    <path id="flow-balcony-house"   data-flow="balcony-house"   class="flow-path" d="M 450,116.9 L 416.6,167.1"/>
+    <path id="flow-grid-house"      data-flow="grid-house"      class="flow-path" d="M 150,222 L 314,222"/>
+    <path id="flow-house-heatpump"  data-flow="house-heatpump"  class="flow-path" d="M 446,222 L 610,222"/>
+    <path id="flow-house-battery"   data-flow="house-battery"   class="flow-path" d="M 343.4,276.9 L 310,327.1"/>
+    <path id="flow-house-car"       data-flow="house-car"       class="flow-path" d="M 416.6,276.9 L 450,327.1"/>
 
-    <!-- Solar → Haus (top to center, downward) -->
-    <path data-flow="solar-house"
-          class="flow-path"
-          d="M 380,125 L 380,146"/>
-
-    <!-- Grid ↔ Haus (left to center, horizontal) -->
-    <!-- Same path used for Bezug (forward) and Einspeisung (reverse) -->
-    <path data-flow="grid-house"
-          class="flow-path"
-          d="M 150,215 L 311,215"/>
-
-    <!-- Haus → WP (center to right, horizontal) -->
-    <path data-flow="house-heatpump"
-          class="flow-path"
-          d="M 449,215 L 610,215"/>
-
-    <!-- Haus ↔ Akku (center to bottom, downward) -->
-    <!-- Same path: forward = charging, reverse = discharging -->
-    <path data-flow="house-battery"
-          class="flow-path"
-          d="M 380,284 L 380,315"/>
+    <!-- ═══ FLOW DOTS (hidden until a flow is active) ═══ -->
+    <circle id="dot-roof-house" data-flow-dot="roof-house" class="flow-dot solar" r="5">
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-roof-house"/></animateMotion>
+    </circle>
+    <circle id="dot-balcony-house" data-flow-dot="balcony-house" class="flow-dot balcony" r="5">
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-balcony-house"/></animateMotion>
+    </circle>
+    <circle id="dot-grid-house" data-flow-dot="grid-house" class="flow-dot grid" r="5">
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-grid-house"/></animateMotion>
+    </circle>
+    <circle id="dot-house-heatpump" data-flow-dot="house-heatpump" class="flow-dot heatpump" r="5">
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-heatpump"/></animateMotion>
+    </circle>
+    <circle id="dot-house-battery" data-flow-dot="house-battery" class="flow-dot battery" r="5">
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-battery"/></animateMotion>
+    </circle>
+    <circle id="dot-house-car" data-flow-dot="house-car" class="flow-dot car" r="5">
+      <animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;1" keyTimes="0;1"><mpath href="#flow-house-car"/></animateMotion>
+    </circle>
 
     <!-- ═══ NODES ═══ -->
 
-    <!-- Solar: top center (380, 65) -->
-    <g class="ef-node" id="node-solar" transform="translate(380,65)">
-      <circle class="node-circle solar" r="60"/>
-      <text class="node-icon" font-family="FontAwesome" font-size="33" text-anchor="middle" dy="-15">&#xf185;</text>
-      <text class="node-label" text-anchor="middle" dy="8">Solar</text>
-      <text class="node-value" id="val-solar" text-anchor="middle" dy="29">-- W</text>
-      <text class="node-kwh" id="val-solar-kwh" text-anchor="middle" dy="47">-- kWh</text>
+    <!-- Dach (SMA): oben links (280, 72) -->
+    <g class="ef-node" id="node-roof" transform="translate(280,72)">
+      <circle class="node-circle solar" r="50"/>
+      <text class="node-label" text-anchor="middle" dy="-58">Dach</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-14">&#xf185;</text>
+      <text class="node-value" id="val-roof" text-anchor="middle" dy="11">-- W</text>
+      <text class="node-kwh" id="val-roof-kwh" text-anchor="middle" dy="30">-- kWh</text>
     </g>
 
-    <!-- Grid: left middle (90, 215) -->
-    <g class="ef-node" id="node-grid" transform="translate(90,215)">
-      <circle class="node-circle grid" r="60"/>
-      <text class="node-icon" font-family="FontAwesome" font-size="33" text-anchor="middle" dy="-15">&#xf0e7;</text>
-      <text class="node-label" id="lbl-grid" text-anchor="middle" dy="8">Netz</text>
-      <text class="node-value" id="val-grid" text-anchor="middle" dy="29">-- W</text>
-      <text class="node-kwh" id="val-grid-kwh" text-anchor="middle" dy="47">-- kWh</text>
+    <!-- Balkon (OpenDTU): oben rechts (480, 72) -->
+    <g class="ef-node" id="node-balcony" transform="translate(480,72)">
+      <circle class="node-circle balcony" r="50"/>
+      <text class="node-label" text-anchor="middle" dy="-58">Balkon</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-14">&#xf185;</text>
+      <text class="node-value" id="val-balcony" text-anchor="middle" dy="11">-- W</text>
+      <text class="node-kwh" id="val-balcony-kwh" text-anchor="middle" dy="30">-- kWh</text>
     </g>
 
-    <!-- Haus: center (380, 215) -->
-    <g class="ef-node" id="node-house" transform="translate(380,215)">
-      <circle class="node-circle house" r="69"/>
-      <text class="node-icon" font-family="FontAwesome" font-size="39" text-anchor="middle" dy="-9">&#xf015;</text>
-      <text class="node-label" text-anchor="middle" dy="18">Haus</text>
-      <text class="node-value" id="val-house" text-anchor="middle" dy="42">-- W</text>
+    <!-- Netz: links (90, 222) -->
+    <g class="ef-node" id="node-grid" transform="translate(90,222)">
+      <circle class="node-circle grid" r="56"/>
+      <text class="node-label" text-anchor="middle" dy="-64">Netz</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-22">&#xf0e7;</text>
+      <text class="node-value small" text-anchor="middle" dy="0"><tspan class="node-arrow">&#x2192;</tspan> <tspan id="val-grid-in">-- W</tspan></text>
+      <text class="node-value small" text-anchor="middle" dy="19"><tspan class="node-arrow">&#x2190;</tspan> <tspan id="val-grid-out">-- W</tspan></text>
+      <text class="node-kwh" id="val-grid-kwh" text-anchor="middle" dy="37">-- kWh</text>
     </g>
 
-    <!-- Wärmepumpe: right middle (670, 215) -->
-    <g class="ef-node" id="node-heatpump" transform="translate(670,215)">
-      <circle class="node-circle heatpump" r="60"/>
-      <!-- Fan icon: 3-blade propeller -->
-      <g transform="translate(0,-21)" fill="rgba(255,255,255,0.9)">
+    <!-- Haus: Mitte (380, 222) -->
+    <g class="ef-node" id="node-house" transform="translate(380,222)">
+      <circle class="node-circle house" r="62"/>
+      <!-- Quellen-Anteile: drei Segmente auf dem Ring, zunächst leer (Länge 0).
+           Umfang 2π·62 ≈ 389.6; Start oben (rotate -90). -->
+      <g transform="rotate(-90)">
+        <circle class="house-seg solar"   r="62" stroke-dasharray="0 389.6" stroke-dashoffset="0"/>
+        <circle class="house-seg grid"    r="62" stroke-dasharray="0 389.6" stroke-dashoffset="0"/>
+        <circle class="house-seg battery" r="62" stroke-dasharray="0 389.6" stroke-dashoffset="0"/>
+      </g>
+      <text class="node-label" text-anchor="middle" dy="82">Haus</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="32" text-anchor="middle" dy="-6">&#xf015;</text>
+      <text class="node-value large" id="val-house" text-anchor="middle" dy="26">-- W</text>
+    </g>
+
+    <!-- Wärmepumpe: rechts (670, 222) -->
+    <g class="ef-node" id="node-heatpump" transform="translate(670,222)">
+      <circle class="node-circle heatpump" r="56"/>
+      <text class="node-label" text-anchor="middle" dy="-64">WP</text>
+      <!-- Propeller-Icon -->
+      <g transform="translate(0,-24) scale(0.8)" class="node-icon-shape">
         <g transform="rotate(0)">  <ellipse cx="3" cy="-8" rx="4" ry="9"/></g>
         <g transform="rotate(120)"><ellipse cx="3" cy="-8" rx="4" ry="9"/></g>
         <g transform="rotate(240)"><ellipse cx="3" cy="-8" rx="4" ry="9"/></g>
         <circle r="4"/>
       </g>
-      <text class="node-label" text-anchor="middle" dy="8">WP</text>
-      <text class="node-value" id="val-heatpump" text-anchor="middle" dy="29">-- W</text>
-      <text class="node-kwh" id="val-heatpump-kwh" text-anchor="middle" dy="47">-- kWh</text>
+      <text class="node-value" id="val-heatpump" text-anchor="middle" dy="11">-- W</text>
+      <text class="node-kwh" id="val-heatpump-kwh" text-anchor="middle" dy="31">-- kWh</text>
     </g>
 
-    <!-- Akku: bottom center (380, 375) -->
-    <g class="ef-node" id="node-battery" transform="translate(380,375)">
-      <circle class="node-circle battery" r="60"/>
-      <text class="node-icon" font-family="FontAwesome" font-size="33" text-anchor="middle" dy="-12">&#xf240;</text>
-      <text class="node-soc" id="val-soc" text-anchor="middle" dy="9">--%</text>
-      <text class="node-value" id="val-battery" text-anchor="middle" dy="33">-- W</text>
+    <!-- Batterie: unten links (280, 372) -->
+    <g class="ef-node" id="node-battery" transform="translate(280,372)">
+      <circle class="node-circle battery" r="50"/>
+      <text class="node-label" text-anchor="middle" dy="68">Batterie</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="18" text-anchor="middle" dy="-24">&#xf240;</text>
+      <text class="node-soc" id="val-soc" text-anchor="middle" dy="-4">--%</text>
+      <text class="node-value small" text-anchor="middle" dy="15"><tspan class="node-arrow">&#x2193;</tspan> <tspan id="val-battery-in">-- W</tspan></text>
+      <text class="node-value small" text-anchor="middle" dy="33"><tspan class="node-arrow">&#x2191;</tspan> <tspan id="val-battery-out">-- W</tspan></text>
+    </g>
+
+    <!-- Auto (Wallbox): unten rechts (480, 372) -->
+    <g class="ef-node" id="node-car" transform="translate(480,372)">
+      <circle class="node-circle car" r="50"/>
+      <text class="node-label" text-anchor="middle" dy="68">Auto</text>
+      <text class="node-icon" font-family="FontAwesome" font-size="22" text-anchor="middle" dy="-14">&#xf1b9;</text>
+      <text class="node-value" id="val-car" text-anchor="middle" dy="11">-- W</text>
+      <text class="node-kwh" id="val-car-kwh" text-anchor="middle" dy="30">-- kWh</text>
     </g>
 
     <!-- ═══ WEATHER PANEL (top-right, single column) ═══ -->
