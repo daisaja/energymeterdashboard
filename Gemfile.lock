@@ -169,6 +169,7 @@ DEPENDENCIES
   rake
   ruby-lsp
   simplecov
+  simplecov_json_formatter
   smashing
   webmock
 
